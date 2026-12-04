@@ -139,7 +139,7 @@ export default function AdminAutomationScriptsPage() {
               <CardTitle className="text-xl">Ajouter un script</CardTitle>
               <CardDescription>
                 Marqué sensible par défaut : une action sensible ne peut être exécutée qu&apos;après
-                approbation (RM-01). Ne décochez que pour une action réversible et sans impact de
+                approbation. Ne décochez que pour une action réversible et sans impact de
                 sécurité (ex. redémarrer un service, vider un cache).
               </CardDescription>
             </CardHeader>

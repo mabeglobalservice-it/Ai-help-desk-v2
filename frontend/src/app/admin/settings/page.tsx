@@ -157,7 +157,7 @@ export default function AdminSettingsPage() {
             <CardHeader>
               <CardTitle className="text-xl">Paramètres système</CardTitle>
               <CardDescription>
-                docs/11 §12 (GET/PATCH /admin/settings) : réglages globaux réellement utilisés
+                Réglages globaux réellement utilisés
                 ailleurs dans l&apos;application.
               </CardDescription>
             </CardHeader>
@@ -192,7 +192,7 @@ export default function AdminSettingsPage() {
                       className="max-w-32"
                     />
                     <p className="text-xs text-muted-foreground">
-                      docs/09 §3.2 : nombre de questions posées avant qu&apos;un diagnostic ne soit
+                      Nombre de questions posées avant qu&apos;un diagnostic ne soit
                       forcé, quelle que soit la confiance.
                     </p>
                   </div>
@@ -222,8 +222,8 @@ export default function AdminSettingsPage() {
             <CardHeader>
               <CardTitle className="text-xl">Intégrations</CardTitle>
               <CardDescription>
-                docs/11 §12 (GET/PATCH /admin/integrations) : statut des intégrations câblées dans
-                ce projet. Microsoft Graph et Intune (docs/03 §3.4/§3.5) ne sont pas implémentés et
+                Statut des intégrations disponibles dans
+                ce projet. Microsoft Graph et Intune ne sont pas implémentés et
                 apparaissent tels quels, sans bascule possible.
               </CardDescription>
             </CardHeader>

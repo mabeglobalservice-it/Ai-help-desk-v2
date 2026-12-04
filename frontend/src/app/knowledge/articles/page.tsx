@@ -134,7 +134,7 @@ export default function KnowledgeArticlesPage() {
                     <p className="mt-1 text-sm text-muted-foreground">
                       {article.ticket
                         ? `Ticket source : ${article.ticket.reference} — ${article.ticket.title}`
-                        : "Source : résolution automatique (UC-015, sans ticket)"}
+                        : "Source : résolution automatique (sans ticket)"}
                     </p>
                     <p className="mt-2 text-sm whitespace-pre-wrap">{article.content}</p>
                     <div className="mt-3 flex gap-2">
