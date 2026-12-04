@@ -16,7 +16,7 @@ describe('DiagnosticsService', () => {
       findUnique: jest.Mock;
       update: jest.Mock;
     };
-    aiMessage: { create: jest.Mock };
+    aiMessage: { create: jest.Mock; count: jest.Mock };
     aiFeedback: { create: jest.Mock };
     $transaction: jest.Mock;
   };
@@ -25,7 +25,7 @@ describe('DiagnosticsService', () => {
   beforeEach(async () => {
     prisma = {
       aiConversation: { findUnique: jest.fn(), update: jest.fn() },
-      aiMessage: { create: jest.fn() },
+      aiMessage: { create: jest.fn(), count: jest.fn() },
       aiFeedback: { create: jest.fn() },
       $transaction: jest.fn((ops: unknown[]) => Promise.all(ops)),
     };
@@ -83,6 +83,62 @@ describe('DiagnosticsService', () => {
         'user-1',
         'Windows 11',
       );
+    });
+
+    describe('compte en lecture seule', () => {
+      const original = process.env.READ_ONLY_AI_DAILY_LIMIT;
+      afterEach(() => {
+        if (original === undefined) delete process.env.READ_ONLY_AI_DAILY_LIMIT;
+        else process.env.READ_ONLY_AI_DAILY_LIMIT = original;
+      });
+
+      it('ne compte rien pour un compte ordinaire', async () => {
+        aiService.converseDiagnostic.mockResolvedValue({
+          status: 'NEEDS_INFO',
+        });
+
+        await service.startOrContinue('user-1', { message: 'VPN' });
+
+        expect(prisma.aiMessage.count).not.toHaveBeenCalled();
+        expect(aiService.converseDiagnostic).toHaveBeenCalled();
+      });
+
+      it('laisse passer sous le plafond (30 par défaut)', async () => {
+        delete process.env.READ_ONLY_AI_DAILY_LIMIT;
+        prisma.aiMessage.count.mockResolvedValue(29);
+        aiService.converseDiagnostic.mockResolvedValue({
+          status: 'NEEDS_INFO',
+        });
+
+        await service.startOrContinue('demo-1', { message: 'VPN' }, true);
+
+        expect(prisma.aiMessage.count).toHaveBeenCalledWith({
+          where: expect.objectContaining({
+            role: 'USER',
+            conversation: { user: { isReadOnly: true } },
+          }),
+        });
+        expect(aiService.converseDiagnostic).toHaveBeenCalled();
+      });
+
+      it("refuse avec 429 sans appeler l'IA une fois le plafond atteint", async () => {
+        process.env.READ_ONLY_AI_DAILY_LIMIT = '5';
+        prisma.aiMessage.count.mockResolvedValue(5);
+
+        await expect(
+          service.startOrContinue('demo-1', { message: 'VPN' }, true),
+        ).rejects.toMatchObject({ status: 429 });
+        expect(aiService.converseDiagnostic).not.toHaveBeenCalled();
+      });
+
+      it("0 coupe l'assistant pour les comptes en lecture seule", async () => {
+        process.env.READ_ONLY_AI_DAILY_LIMIT = '0';
+        prisma.aiMessage.count.mockResolvedValue(0);
+
+        await expect(
+          service.startOrContinue('demo-1', { message: 'VPN' }, true),
+        ).rejects.toMatchObject({ status: 429 });
+      });
     });
   });
 
