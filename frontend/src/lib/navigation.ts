@@ -9,12 +9,16 @@ import {
   ScrollText,
   Settings2,
   ShieldCheck,
+  Ticket,
   Bot,
   UserCog,
   UsersRound,
   type LucideIcon,
 } from "lucide-react";
 
+// Tous les roles : un EMPLOYEE y voit ses propres tickets (et le bouton
+// "Nouveau ticket"), les autres roles la liste filtree cote serveur.
+const TICKET_ROLES = new Set(["EMPLOYEE", "TECHNICIAN", "SUPERVISOR", "ADMIN"]);
 const DASHBOARD_ROLES = new Set(["SUPERVISOR", "ADMIN"]);
 // docs/10-architecture-rag.md §10 : un EMPLOYEE a aussi accès à la
 // recherche (niveau 1 "public" uniquement, filtré côté serveur).
@@ -42,6 +46,7 @@ export const NAV_GROUPS: NavGroup[] = [
     label: "Opérations",
     items: [
       { href: "/dashboard", label: "Tableau de bord", icon: LayoutDashboard, roles: DASHBOARD_ROLES },
+      { href: "/tickets", label: "Tickets", icon: Ticket, roles: TICKET_ROLES },
       { href: "/admin/sla-policies", label: "SLA", icon: ShieldCheck, roles: DASHBOARD_ROLES },
       { href: "/automation/approvals", label: "Approbations", icon: CircleCheckBig, roles: APPROVAL_ROLES },
     ],
