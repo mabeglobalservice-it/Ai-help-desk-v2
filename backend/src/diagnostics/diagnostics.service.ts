@@ -1,6 +1,8 @@
 import {
   BadRequestException,
   ForbiddenException,
+  HttpException,
+  HttpStatus,
   Injectable,
   NotFoundException,
 } from '@nestjs/common';
@@ -28,12 +30,40 @@ export class DiagnosticsService {
   ) {}
 
   // docs/06-cas-utilisation.md UC-001 étapes 1-6.
-  startOrContinue(userId: string, dto: StartDiagnosticDto) {
+  async startOrContinue(
+    userId: string,
+    dto: StartDiagnosticDto,
+    isReadOnly = false,
+  ) {
+    if (isReadOnly) await this.assertReadOnlyAiQuota();
     return this.aiService.converseDiagnostic(
       dto.conversationId ?? null,
       userId,
       dto.message,
     );
+  }
+
+  // Compte de démonstration (User.isReadOnly) : ses identifiants sont
+  // publics, et chaque message envoyé ici déclenche un appel payant à l'API
+  // d'IA. Plafond commun à tous les comptes en lecture seule, sur 24 heures
+  // glissantes, compté en messages envoyés par ces comptes.
+  // READ_ONLY_AI_DAILY_LIMIT règle le plafond (30 par défaut, 0 = coupé).
+  private async assertReadOnlyAiQuota(): Promise<void> {
+    const limit = readOnlyAiDailyLimit();
+    const since = new Date(Date.now() - 24 * 60 * 60 * 1000);
+    const used = await this.prisma.aiMessage.count({
+      where: {
+        role: AiMessageRole.USER,
+        createdAt: { gte: since },
+        conversation: { user: { isReadOnly: true } },
+      },
+    });
+    if (used >= limit) {
+      throw new HttpException(
+        "La limite quotidienne de l'assistant IA pour le compte de démonstration est atteinte. Réessayez demain.",
+        HttpStatus.TOO_MANY_REQUESTS,
+      );
+    }
   }
 
   // docs/06-cas-utilisation.md UC-001 étape 6 ("l'utilisateur confirme que
@@ -137,4 +167,17 @@ export class DiagnosticsService {
       },
     });
   }
+}
+
+const DEFAULT_READ_ONLY_AI_DAILY_LIMIT = 30;
+
+export function readOnlyAiDailyLimit(): number {
+  const raw = process.env.READ_ONLY_AI_DAILY_LIMIT;
+  if (raw === undefined || raw.trim() === '') {
+    return DEFAULT_READ_ONLY_AI_DAILY_LIMIT;
+  }
+  const value = Number(raw);
+  return Number.isInteger(value) && value >= 0
+    ? value
+    : DEFAULT_READ_ONLY_AI_DAILY_LIMIT;
 }

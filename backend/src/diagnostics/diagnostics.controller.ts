@@ -43,8 +43,12 @@ export class DiagnosticsController {
   @Throttle({ default: { limit: 10, ttl: 60_000 } })
   @Post()
   startOrContinue(@Body() dto: StartDiagnosticDto, @Req() req: Request) {
-    const requester = req.user as { userId: string };
-    return this.diagnosticsService.startOrContinue(requester.userId, dto);
+    const requester = req.user as { userId: string; isReadOnly?: boolean };
+    return this.diagnosticsService.startOrContinue(
+      requester.userId,
+      dto,
+      requester.isReadOnly === true,
+    );
   }
 
   @ApiOperation({
