@@ -95,7 +95,7 @@ export default function AdminLicensesPage() {
           <CardHeader>
             <CardTitle className="text-xl">Licences et dates d&apos;expiration</CardTitle>
             <CardDescription>
-              US-23 : triées par échéance la plus proche, pour anticiper les renouvellements.
+              Triées par échéance la plus proche, pour anticiper les renouvellements.
             </CardDescription>
           </CardHeader>
           <CardContent>

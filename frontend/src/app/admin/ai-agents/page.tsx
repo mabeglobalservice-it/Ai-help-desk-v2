@@ -209,7 +209,7 @@ export default function AdminAiAgentsPage() {
             <CardHeader>
               <CardTitle className="text-xl">Agents</CardTitle>
               <CardDescription>
-                docs/11 §6 : active ou désactive un agent IA. DIAGNOSTIC, DOCUMENTATION et
+                Active ou désactive un agent IA. DIAGNOSTIC, DOCUMENTATION et
                 AUTOMATION appellent réellement le fournisseur IA ; MANAGER et INVENTORY sont des
                 fonctionnalités déjà en lecture seule (leur bascule n&apos;a pas d&apos;effet) et
                 HELP DESK n&apos;est pas encore implémenté.
@@ -277,8 +277,8 @@ export default function AdminAiAgentsPage() {
             <CardHeader>
               <CardTitle className="text-xl">Fournisseur IA actif</CardTitle>
               <CardDescription>
-                docs/11 §6 : change le fournisseur sans redéploiement. Seul Claude a une
-                intégration réelle — choisir OpenAI ou Azure OpenAI force le mode dégradé (RM-05)
+                Change le fournisseur sans redéploiement. Seul Claude a une
+                intégration réelle — choisir OpenAI ou Azure OpenAI force le mode dégradé
                 pour tous les agents.
               </CardDescription>
             </CardHeader>
@@ -309,7 +309,7 @@ export default function AdminAiAgentsPage() {
                                 <span>{PROVIDER_LABELS[providerConfig.provider]}</span>
                                 {!providerConfig.isImplemented ? (
                                   <span className="text-xs font-normal text-muted-foreground">
-                                    Non implémenté — dégrade tous les agents (RM-05)
+                                    Non implémenté — dégrade tous les agents
                                   </span>
                                 ) : null}
                               </div>
@@ -380,7 +380,7 @@ export default function AdminAiAgentsPage() {
             <CardHeader>
               <CardTitle className="text-xl">Coût d&apos;une conversation IA</CardTitle>
               <CardDescription>
-                docs/11 §6 : coût cumulé (tokens) d&apos;une conversation de diagnostic, à partir
+                Coût cumulé (tokens) d&apos;une conversation de diagnostic, à partir
                 de l&apos;identifiant renvoyé par l&apos;analyse IA d&apos;un ticket.
               </CardDescription>
             </CardHeader>
