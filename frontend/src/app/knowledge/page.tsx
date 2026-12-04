@@ -211,7 +211,7 @@ export default function KnowledgePage() {
               </CardTitle>
               <CardDescription>
                 Documents publics/internes, tickets résolus, articles approuvés, scripts
-                d&apos;automatisation, et vos notes personnelles (docs/10-architecture-rag.md §13).
+                d&apos;automatisation, et vos notes personnelles.
                 Recherche hybride (embedding + recouvrement lexical) filtrée selon votre rôle.
               </CardDescription>
             </CardHeader>
@@ -328,8 +328,8 @@ export default function KnowledgePage() {
                 <CardTitle className="text-xl">Ajouter un document</CardTitle>
                 <CardDescription>
                   {isAdmin
-                    ? "docs/11 §7 : niveau public, interne ou automatisation."
-                    : "docs/11 §7 : enregistré comme note personnelle (niveau 5), visible de vous seul."}
+                    ? "Niveau public, interne ou automatisation."
+                    : "Enregistré comme note personnelle (niveau 5), visible de vous seul."}
                 </CardDescription>
               </CardHeader>
               <CardContent>

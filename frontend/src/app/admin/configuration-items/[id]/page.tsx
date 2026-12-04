@@ -479,7 +479,7 @@ export default function AdminConfigurationItemDetailPage() {
               <CardHeader>
                 <CardTitle className="text-xl">Garantie</CardTitle>
                 <CardDescription>
-                  US-24 : à consulter avant de décider de réparer ou de remplacer cet équipement.
+                  À consulter avant de décider de réparer ou de remplacer cet équipement.
                 </CardDescription>
               </CardHeader>
               <CardContent className="space-y-4">
@@ -597,7 +597,7 @@ export default function AdminConfigurationItemDetailPage() {
               <CardHeader>
                 <CardTitle className="text-xl">Licence</CardTitle>
                 <CardDescription>
-                  US-23 : consulter la date d&apos;expiration pour anticiper le renouvellement.
+                  Consulter la date d&apos;expiration pour anticiper le renouvellement.
                 </CardDescription>
               </CardHeader>
               <CardContent className="space-y-4">
@@ -723,7 +723,7 @@ export default function AdminConfigurationItemDetailPage() {
               <CardHeader>
                 <CardTitle className="text-xl">Dépendances</CardTitle>
                 <CardDescription>
-                  Ce que cet équipement héberge/dépend (docs/08 §4.3) — la base d&apos;une analyse
+                  Ce que cet équipement héberge ou ce dont il dépend — la base d&apos;une analyse
                   d&apos;impact fiable.
                 </CardDescription>
               </CardHeader>
@@ -855,7 +855,7 @@ export default function AdminConfigurationItemDetailPage() {
                 <CardTitle className="text-xl">Analyse d&apos;impact</CardTitle>
                 <CardDescription>
                   En cas d&apos;incident sur cet équipement : quels autres équipements et quels
-                  employés sont potentiellement affectés (docs/08 §4.3).
+                  employés sont potentiellement affectés.
                 </CardDescription>
               </CardHeader>
               <CardContent className="space-y-4">

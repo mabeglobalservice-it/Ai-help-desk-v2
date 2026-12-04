@@ -437,7 +437,7 @@ export default function NewTicketPage() {
           <CardHeader>
             <CardTitle className="text-xl">Assistant Help Desk</CardTitle>
             <CardDescription>
-              docs/06 UC-001 : décrivez votre problème en langage naturel — l&apos;assistant pose au
+              Décrivez votre problème en langage naturel — l&apos;assistant pose au
               besoin une question avant de proposer une cause probable et des étapes à essayer.
             </CardDescription>
           </CardHeader>
@@ -545,7 +545,7 @@ export default function NewTicketPage() {
             <CardHeader>
               <CardTitle className="text-xl">Résolution automatique possible</CardTitle>
               <CardDescription>
-                docs/06 UC-015 : l&apos;IA a identifié une solution non sensible avec{" "}
+                L&apos;IA a identifié une solution non sensible avec{" "}
                 {Math.round(autoResolveProposal.confidence * 100)}% de confiance.
               </CardDescription>
             </CardHeader>

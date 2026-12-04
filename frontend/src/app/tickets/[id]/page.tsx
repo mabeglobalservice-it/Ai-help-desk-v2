@@ -1074,7 +1074,7 @@ export default function TicketDetailPage() {
                 </CardHeader>
                 <CardContent className="space-y-3">
                   <p className="text-xs text-muted-foreground">
-                    docs/09 §3.3 : explique une panne, une commande ou un script à partir du contexte
+                    Explique une panne, une commande ou un script à partir du contexte
                     de ce ticket — un script suggéré n&apos;est jamais exécuté ici, seulement indicatif.
                   </p>
                   <div className="flex gap-2">
