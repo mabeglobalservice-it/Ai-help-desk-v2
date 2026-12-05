@@ -1,5 +1,64 @@
 # AI Help Desk v2
 
+**Un help desk informatique assisté par l'IA, du signalement à la résolution.** L'employé décrit son problème, l'assistant IA pose les bonnes questions et propose une solution. Si ça ne suffit pas, le ticket est créé, prérempli et assigné automatiquement au bon technicien. L'IA accélère le travail, mais **aucune action sensible n'est exécutée sans validation humaine**.
+
+Projet portfolio conçu et développé par Boubacar Bella Diallo (Mabe), technicien en support informatique.
+
+## Essayer la démo
+
+| | |
+|---|---|
+| **Démo en ligne** | LIEN_DE_LA_DEMO |
+| **Email** | `visiteur@demo.example` |
+| **Mot de passe** | `DEMO2026` |
+
+- **Compte en lecture seule** : vous pouvez tout consulter (tableau de bord, tickets, SLA, inventaire, licences, base de connaissances) sans rien modifier. Les adresses email des utilisateurs sont masquées.
+- **Assistant IA** : testez-le avec le lien « Diagnostic IA ». Il est plafonné à 30 messages par jour pour le compte de démonstration.
+- **Premier chargement** : la démo est hébergée sur une offre gratuite et se met en veille. Comptez environ une minute pour qu'elle se réveille.
+
+## Aperçu
+
+| Assistant IA : la question de diagnostic | Cause probable et étapes à essayer |
+|---|---|
+| ![L'assistant IA pose une question de diagnostic](docs/screenshots/assistant-ia-question.png) | ![L'assistant propose une cause probable et des étapes](docs/screenshots/assistant-ia-diagnostic.png) |
+
+| Ticket résolu, avec sa note de résolution | Tableau de bord du superviseur |
+|---|---|
+| ![Fiche d'un ticket résolu](docs/screenshots/ticket-resolu.png) | ![Tableau de bord : SLA, répartition par catégorie, charge par technicien](docs/screenshots/tableau-de-bord.png) |
+
+## Ce que fait chaque rôle
+
+| Rôle | Ce qu'il peut faire |
+|---|---|
+| **Employé** | Décrire son problème à l'assistant IA, créer un ticket prérempli par l'IA, suivre ses tickets, consulter la base de connaissances |
+| **Technicien** | Traiter les tickets qui lui sont assignés, changer leur statut, fermer un ticket avec une note de résolution obligatoire, interroger l'assistant technicien |
+| **Superviseur** | Suivre le tableau de bord (SLA, charge par technicien, tickets en retard), approuver ou refuser les actions sensibles proposées par l'IA |
+| **Administrateur** | Gérer les utilisateurs, les équipes et leurs spécialités, l'inventaire, les licences, les scripts, les agents IA, le journal d'audit et la configuration |
+
+## Points forts
+
+- **Diagnostic conversationnel** : l'assistant pose au besoin une question ciblée avant de proposer une cause probable et des étapes concrètes.
+- **Assignation automatique** : la catégorie du ticket désigne l'équipe, puis le technicien est choisi selon ses spécialités et sa charge de travail.
+- **Validation humaine obligatoire** : toute action sensible (Active Directory, Intune, scripts) passe par une approbation avant d'être exécutée.
+- **Suivi des SLA** : délais par priorité, alertes en cas de dépassement, rapports exportables en CSV et PDF.
+- **Sécurité** : contrôle d'accès par rôle (RBAC), jetons d'authentification avec rotation, limitation du nombre de requêtes, compte de démonstration en lecture seule.
+
+## Stack
+
+NestJS · Next.js · TypeScript · PostgreSQL (Prisma) · Redis + BullMQ · Socket.IO · Tailwind CSS + Shadcn UI · Claude AI · Docker · Render + Neon
+
+La conception complète (vision, besoins, architecture, base de données, agents IA, RAG, maquettes, plan de déploiement) est documentée dans [`docs/`](docs/).
+
+## Auteur
+
+**Boubacar Bella Diallo (Mabe)** — [LinkedIn](https://www.linkedin.com/in/boubacar-bella-diallo-9175b4396)
+
+---
+
+# Documentation technique
+
+Les sections suivantes s'adressent aux développeurs qui veulent installer, tester ou déployer le projet.
+
 ## Structure du projet
 
 ```
@@ -151,7 +210,7 @@ ADMIN_PASSWORD="un-mot-de-passe-solide" \
 npm run create-admin
 ```
 
-Connectez-vous ensuite normalement sur le frontend déployé avec cet email/mot de passe. Tous les autres comptes (testeurs) se créent depuis l'application par un Admin (`POST /users`) — pas de comptes de démonstration prévus.
+Connectez-vous ensuite normalement sur le frontend déployé avec cet email/mot de passe. Tous les autres comptes se créent depuis l'application par un Admin (`POST /users`). Un compte de démonstration en lecture seule (`users.is_read_only = true`) peut s'ajouter directement en base : il consulte tout sans rien modifier, et son usage de l'assistant IA est plafonné par `READ_ONLY_AI_DAILY_LIMIT`.
 
 ### Limites du tier gratuit à connaître
 
