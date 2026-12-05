@@ -8,7 +8,7 @@ Projet portfolio conçu et développé par Boubacar Bella Diallo (Mabe), technic
 
 | | |
 |---|---|
-| **Démo en ligne** | LIEN_DE_LA_DEMO |
+| **Démo en ligne** | [ai-help-desk-frontend.onrender.com](https://ai-help-desk-frontend.onrender.com) |
 | **Email** | `visiteur@demo.example` |
 | **Mot de passe** | `DEMO2026` |
 
