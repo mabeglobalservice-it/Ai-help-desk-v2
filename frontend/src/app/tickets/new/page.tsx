@@ -272,7 +272,12 @@ export default function NewTicketPage() {
         setChatDiagnosis(result.diagnosis);
         setChatMessages((prev) => [
           ...prev,
-          { role: "agent", content: result.diagnosis.causeProbable },
+          {
+            role: "agent",
+            content: result.diagnosis.securityRefusal
+              ? `${result.diagnosis.securityRefusal.reason} ${result.diagnosis.causeProbable}`
+              : result.diagnosis.causeProbable,
+          },
         ]);
       }
     } catch (err) {
@@ -476,11 +481,18 @@ export default function NewTicketPage() {
 
             {chatDiagnosis ? (
               <div className="space-y-3 rounded-md border border-primary p-3">
-                <p className="text-sm">
-                  <span className="font-medium">Cause probable :</span> {chatDiagnosis.causeProbable}
-                </p>
+                {chatDiagnosis.securityRefusal ? (
+                  <Alert variant="destructive">
+                    <AlertDescription>
+                      Demande refusée pour une raison de sécurité. Ce refus est inscrit au
+                      journal d&apos;audit.
+                    </AlertDescription>
+                  </Alert>
+                ) : null}
                 <div className="text-sm">
-                  <span className="font-medium">Étapes à essayer :</span>
+                  <span className="font-medium">
+                    {chatDiagnosis.securityRefusal ? "Alternatives sûres :" : "Étapes à essayer :"}
+                  </span>
                   <ol className="ml-4 list-decimal space-y-1">
                     {chatDiagnosis.suggestedSteps.map((step, index) => (
                       <li key={index}>{step}</li>

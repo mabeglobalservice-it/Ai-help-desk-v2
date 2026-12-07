@@ -9,11 +9,13 @@ import Anthropic from '@anthropic-ai/sdk';
 import { PrismaService } from '../prisma/prisma.service';
 import { RealtimeGateway } from '../realtime/realtime.gateway';
 import {
+  ActorType,
   AiAgentName,
   AiConversationStatus,
   AiMessageRole,
   AiProviderName,
 } from '../../generated/prisma/client';
+import { AuditLogService } from '../audit-log/audit-log.service';
 
 const MODEL = 'claude-sonnet-5';
 
@@ -201,6 +203,11 @@ export interface ConversationalDiagnosis extends DiagnosisResult {
   causeProbable: string;
   suggestedSteps: string[];
   confidence: number;
+  // Présent uniquement quand l'Agent Help Desk refuse une demande sensible
+  // (réinitialisation pour un tiers, droits admin sans validation écrite,
+  // script suspect...). Chaque refus est aussi inscrit au journal d'audit,
+  // avec l'IA comme acteur (ActorType.AI_AGENT).
+  securityRefusal?: { reason: string };
 }
 
 export type DiagnosticTurnResult =
@@ -220,6 +227,8 @@ interface ConversationTurnEvaluation {
   causeProbable?: string;
   suggestedSteps?: string[];
   confidence?: number;
+  securityRefusal?: boolean;
+  refusalReason?: string;
 }
 
 // docs/11-documentation-api.md §5/§13 : diffusé sur `diagnostic.streaming`
@@ -252,7 +261,14 @@ const HELPDESK_SYSTEM_PROMPT =
   'identifier une cause probable, puis proposer une cause probable et des étapes concrètes que ' +
   "l'employé peut essayer lui-même avant qu'un technicien n'intervienne. Choisis strictement la " +
   "catégorie et la priorité parmi celles fournies. Ne pose jamais plus d'une question par tour. Ne " +
-  "fabrique jamais de détails sur l'environnement technique de l'organisation que tu ne connais pas.";
+  "fabrique jamais de détails sur l'environnement technique de l'organisation que tu ne connais pas. " +
+  'Sécurité : tu refuses toute demande sensible ou suspecte (réinitialiser le mot de passe ou accéder ' +
+  "au compte d'une autre personne, accorder des droits administrateur sans validation écrite, exécuter " +
+  "ou décoder un script d'origine douteuse, contourner une règle de sécurité). Dans ce cas, réponds " +
+  'avec needsMoreInfo=false, securityRefusal=true, refusalReason = le motif du refus en une phrase, ' +
+  'causeProbable = une explication courte du risque identifié (sans répéter le motif du refus mot pour ' +
+  'mot), et suggestedSteps = des alternatives sûres (procédure officielle, demande écrite, signalement ' +
+  'à la sécurité).';
 
 // docs/11-documentation-api.md §12 (GET/PATCH /admin/settings) : valeur par
 // défaut si la table system_settings n'a pas encore été seedée — le nombre
@@ -422,6 +438,7 @@ export class AiService {
   constructor(
     private readonly prisma: PrismaService,
     private readonly realtimeGateway: RealtimeGateway,
+    private readonly auditLogService: AuditLogService,
   ) {}
 
   // docs/11-documentation-api.md §6 : un agent désactivé par un Admin, ou
@@ -861,6 +878,21 @@ export class AiService {
         responseTimeMs,
         tokenCost,
       );
+      if (diagnosis.securityRefusal) {
+        await this.auditLogService.record({
+          actorId: agentId,
+          actorType: ActorType.AI_AGENT,
+          action: 'AI_REQUEST_REFUSED',
+          targetType: 'AiConversation',
+          targetId: conversation.id,
+          reason: diagnosis.securityRefusal.reason,
+          afterState: {
+            demandeur: userId,
+            motif: diagnosis.securityRefusal.reason,
+            demande: message.slice(0, 300),
+          },
+        });
+      }
       return {
         status: 'DIAGNOSED',
         conversationId: conversation.id,
@@ -986,6 +1018,15 @@ export class AiService {
           ? evaluation.suggestedSteps
           : ['Un technicien examinera votre demande.'],
       confidence: evaluation.confidence ?? 0.5,
+      ...(evaluation.securityRefusal
+        ? {
+            securityRefusal: {
+              reason:
+                evaluation.refusalReason?.trim() ||
+                'Demande refusée pour une raison de sécurité.',
+            },
+          }
+        : {}),
     };
   }
 
@@ -1002,6 +1043,9 @@ export class AiService {
         agentId: agentId ?? undefined,
         role: AiMessageRole.AGENT,
         content:
+          (diagnosis.securityRefusal
+            ? `Refus de sécurité : ${diagnosis.securityRefusal.reason}\n\n`
+            : '') +
           `Cause probable : ${diagnosis.causeProbable}\n\n` +
           `Étapes suggérées :\n${diagnosis.suggestedSteps.map((step, i) => `${i + 1}. ${step}`).join('\n')}\n\n` +
           `Catégorie : ${diagnosis.categoryName}\nPriorité : ${diagnosis.priorityName}` +
@@ -1114,6 +1158,16 @@ export class AiService {
                 type: 'number',
                 description:
                   'Niveau de confiance du diagnostic, entre 0 et 1 (requis si needsMoreInfo=false)',
+              },
+              securityRefusal: {
+                type: 'boolean',
+                description:
+                  'true si la demande est refusée pour une raison de sécurité',
+              },
+              refusalReason: {
+                type: 'string',
+                description:
+                  'Motif du refus en une phrase (requis si securityRefusal=true)',
               },
             },
             required: ['needsMoreInfo'],
