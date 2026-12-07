@@ -30,13 +30,19 @@ import {
 import { Alert, AlertDescription } from "@/components/ui/alert";
 
 const ALL_TARGET_TYPES = "ALL";
-const TARGET_TYPES = ["User", "Team"];
+const TARGET_TYPES = ["User", "Team", "AiConversation"];
 
 const ACTION_LABELS: Record<string, string> = {
   USER_CREATED: "Utilisateur créé",
   USER_UPDATED: "Utilisateur modifié",
   TEAM_CREATED: "Équipe créée",
   TEAM_UPDATED: "Équipe modifiée",
+  AI_REQUEST_REFUSED: "Demande refusée par l'IA",
+};
+
+const ACTOR_TYPE_LABELS: Record<string, string> = {
+  AI_AGENT: "Assistant IA",
+  SYSTEM: "Système",
 };
 
 const dateTimeFormatter = new Intl.DateTimeFormat("fr-CA", {
@@ -208,10 +214,14 @@ export default function AdminAuditLogsPage() {
                           {dateTimeFormatter.format(new Date(entry.createdAt))}
                         </TableCell>
                         <TableCell>
-                          {entry.actor ? (
+                          {entry.actorType === "AI_AGENT" ? (
+                            <span className="font-medium text-primary">Assistant IA</span>
+                          ) : entry.actor ? (
                             entry.actor.displayName
                           ) : (
-                            <span className="text-muted-foreground">{entry.actorType}</span>
+                            <span className="text-muted-foreground">
+                              {ACTOR_TYPE_LABELS[entry.actorType] ?? entry.actorType}
+                            </span>
                           )}
                         </TableCell>
                         <TableCell>{ACTION_LABELS[entry.action] ?? entry.action}</TableCell>

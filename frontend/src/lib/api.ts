@@ -887,6 +887,7 @@ export interface ConversationalDiagnosis {
   causeProbable: string;
   suggestedSteps: string[];
   confidence: number;
+  securityRefusal?: { reason: string };
 }
 
 export type DiagnosticTurnResult =
