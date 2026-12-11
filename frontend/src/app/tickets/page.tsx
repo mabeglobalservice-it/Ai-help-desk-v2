@@ -76,8 +76,26 @@ const DEFAULT_LIST_STATE: ListState = {
   sort: "RECENT",
 };
 
+const URL_VIEWS: TicketView[] = ["ALL", "OPEN", "RESOLVED", "SLA", "UNASSIGNED"];
+
+// Liens directs depuis les espaces et le tableau de bord, par exemple
+// /tickets?vue=SLA : la liste s'ouvre sur cette vue, filtres remis à zéro
+// pour ne rien cacher. Sans paramètre, on reprend l'état gardé.
+function readUrlState(): ListState | null {
+  const params = new URLSearchParams(window.location.search);
+  const view = params.get("vue");
+  const status = params.get("statut");
+  const validView = view && (URL_VIEWS as string[]).includes(view) ? (view as TicketView) : null;
+  const validStatus = status && status in STATUS_DISPLAY ? (status as TicketStatus) : null;
+  if (!validView && !validStatus) return null;
+  const sort = params.get("tri") === "SLA" || validView === "SLA" ? "SLA" : "RECENT";
+  return { ...DEFAULT_LIST_STATE, view: validView ?? "ALL", status: validStatus ?? ALL, sort };
+}
+
 function readListState(): ListState {
   try {
+    const fromUrl = readUrlState();
+    if (fromUrl) return fromUrl;
     const raw = window.sessionStorage.getItem(LIST_STATE_KEY);
     if (!raw) return DEFAULT_LIST_STATE;
     const parsed = JSON.parse(raw) as Partial<ListState>;
@@ -133,6 +151,14 @@ export default function TicketsPage() {
     () => (tickets ? applyTicketView(tickets, { view: activeView, search, sort }) : null),
     [tickets, activeView, search, sort],
   );
+
+  // Le lien direct a servi une fois : on le retire de l'adresse pour qu'un
+  // rechargement garde les choix faits ensuite dans la liste.
+  useEffect(() => {
+    if (window.location.search) {
+      window.history.replaceState(null, "", window.location.pathname);
+    }
+  }, []);
 
   useEffect(() => {
     try {

@@ -18,6 +18,14 @@ Dans la version actuelle (connexion par courriel et mot de passe), un oubli se r
 4. Si le problème persiste après les étapes, cliquez **Le problème persiste** — un ticket sera créé automatiquement et assigné au bon technicien
 
 ### A.3 Suivre mes demandes
+Après la connexion, vous arrivez sur **Mon espace** :
+- trois chiffres : vos demandes **en cours**, celles **résolues** sur 30 jours, et celles **à évaluer**. Un clic sur les deux premiers ouvre la liste déjà filtrée ;
+- **Où en sont mes demandes** : chaque demande ouverte avec son étape (**Reçue**, **En traitement**, **Résolue**) et le nom du technicien qui s'en occupe ;
+- **À évaluer** : les demandes résolues qui attendent votre avis ;
+- un graphique de vos demandes créées et résolues sur les 6 derniers mois.
+
+Le bouton **Signaler un problème** est en haut de la page. Vous ne voyez que vos propres demandes.
+
 La page **Mes demandes** liste toutes vos demandes passées et actives, avec leur statut (Nouveau, En cours, Résolu, Escaladé). Les boutons **En cours** et **Résolues** trient la liste en un clic, et la barre de recherche retrouve une demande par sa référence ou son titre. Cliquez sur une demande pour voir le détail complet : en revenant, vous retrouvez la liste telle que vous l'aviez laissée.
 
 ### A.4 Évaluer une résolution
@@ -33,7 +41,13 @@ Une fois votre ticket marqué résolu, vous recevrez une invitation à indiquer 
 ## Partie B — Guide du technicien
 
 ### B.1 Mon tableau de bord
-L'onglet **Tableau technicien** affiche vos tickets actifs, triés par priorité. Chaque ticket montre le résumé, la catégorie, et les étapes déjà tentées par l'employé — vous n'avez pas à répéter le diagnostic de base.
+Après la connexion, vous arrivez sur **Ma journée** (menu **Mon espace**) :
+- quatre chiffres : tickets **à traiter**, **délai en danger**, tickets **résolus** sur 7 jours, et votre **satisfaction** moyenne sur 30 jours. Un clic sur les deux premiers ouvre la liste déjà filtrée et triée ;
+- **À faire en premier** : vos cinq tickets ouverts dont l'échéance est la plus proche ;
+- **Mes résolutions, 14 derniers jours** : un graphique de vos tickets résolus par jour ;
+- **Ma file par priorité** : vos tickets ouverts répartis par priorité.
+
+Ces chiffres ne portent que sur vos propres tickets : ils servent à organiser votre journée, pas à vous comparer à vos collègues. Chaque ticket montre le résumé, la catégorie, et les étapes déjà tentées par l'employé — vous n'avez pas à répéter le diagnostic de base.
 
 La page **Mes tickets** regroupe les tickets qui vous sont assignés :
 - **À traiter** masque les tickets résolus, **Délai en danger** ne garde que ceux dont le délai est dépassé ou presque.
@@ -62,6 +76,8 @@ Si vous êtes habilité à approuver, l'onglet **Approbations en attente** liste
 
 ### C.1 Vue d'équipe
 À la connexion, le superviseur et l'administrateur arrivent directement sur le tableau de bord. Le tableau de bord superviseur affiche le respect des SLA, le délai moyen de résolution, et la charge par technicien en temps réel.
+
+Sous le bandeau SLA, la ligne **À traiter maintenant** compte les tickets **non assignés**, ceux dont le **délai est en danger** et les tickets **escaladés**. Un clic ouvre la liste des tickets déjà filtrée.
 
 Sur la page **Tickets**, la vue **Non assignés** liste les tickets ouverts sans technicien, et la colonne **Technicien** indique qui traite quoi. Combinez-la avec **Trier par → Échéance la plus proche** pour répartir d'abord les tickets les plus pressés.
 
