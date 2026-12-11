@@ -13,8 +13,10 @@ export function roleLabel(role: string | undefined | null): string {
 }
 
 // Première page après la connexion : le superviseur et l'admin pilotent
-// depuis le tableau de bord, l'employé et le technicien travaillent depuis
-// leur liste de tickets.
+// depuis le tableau de bord, l'employé et le technicien arrivent sur leur
+// espace personnel (leurs propres tickets uniquement).
 export function homePathForRole(role: string | undefined | null): string {
-  return role === "SUPERVISOR" || role === "ADMIN" ? "/dashboard" : "/tickets";
+  if (role === "SUPERVISOR" || role === "ADMIN") return "/dashboard";
+  if (role === "EMPLOYEE" || role === "TECHNICIAN") return "/mon-espace";
+  return "/tickets";
 }

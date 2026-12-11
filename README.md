@@ -30,9 +30,9 @@ Projet portfolio conçu et développé par Boubacar Bella Diallo (Mabe), technic
 
 | Rôle | Ce qu'il peut faire |
 |---|---|
-| **Employé** | Décrire son problème à l'assistant IA depuis « Signaler un problème », créer un ticket prérempli par l'IA, suivre et rechercher ses demandes, consulter la base de connaissances |
-| **Technicien** | Traiter les tickets qui lui sont assignés (recherche, vues « À traiter » et « Délai en danger », tri par échéance), changer leur statut, fermer un ticket avec une note de résolution obligatoire, interroger l'assistant technicien |
-| **Superviseur** | Arriver sur le tableau de bord, repérer les tickets non assignés, suivre le tableau de bord (SLA, charge par technicien, tickets en retard), approuver ou refuser les actions sensibles proposées par l'IA |
+| **Employé** | Décrire son problème à l'assistant IA depuis « Signaler un problème », créer un ticket prérempli par l'IA, suivre ses demandes étape par étape dans « Mon espace », les rechercher, évaluer une résolution, consulter la base de connaissances |
+| **Technicien** | Organiser sa journée dans « Mon espace » (à traiter, délais en danger, résolutions, satisfaction, sur ses propres tickets), traiter les tickets qui lui sont assignés (recherche, vues « À traiter » et « Délai en danger », tri par échéance), changer leur statut, fermer un ticket avec une note de résolution obligatoire, interroger l'assistant technicien |
+| **Superviseur** | Arriver sur le tableau de bord, repérer en un clic les tickets non assignés, en retard ou escaladés, suivre le tableau de bord (SLA, charge par technicien, tickets en retard), approuver ou refuser les actions sensibles proposées par l'IA |
 | **Administrateur** | Gérer les utilisateurs, les équipes et leurs spécialités, l'inventaire, les licences, les scripts, les agents IA, le journal d'audit et la configuration |
 
 ## Points forts

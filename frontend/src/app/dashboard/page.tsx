@@ -42,6 +42,7 @@ import {
   type Ticket as TicketRecord,
 } from "@/lib/api";
 import { clearSession, getToken } from "@/lib/session";
+import { summarizeOpenForManager, type ManagerSummary } from "@/lib/my-space";
 import { useSessionUser } from "@/lib/use-session-user";
 import { AppHeader } from "@/components/app-header";
 import { EmptyState } from "@/components/empty-state";
@@ -75,6 +76,7 @@ import {
 } from "@/components/ui/table";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { buttonVariants } from "@/components/ui/button";
+import { cn } from "@/lib/utils";
 
 const DASHBOARD_ROLES = new Set(["SUPERVISOR", "ADMIN"]);
 
@@ -276,6 +278,42 @@ function CompactSlaCard({ ticket }: { ticket: TicketRecord & { slaDueAt: string 
 
 // La periode precedente compte comme « sans donnees » si elle n'a aucun
 // ticket : une variation calculee contre zero n'aurait pas de sens.
+// Raccourcis « à traiter maintenant » : un clic ouvre la liste des tickets
+// déjà filtrée sur ce qui demande une action.
+function ActNowRow({ summary }: { summary: ManagerSummary }) {
+  const items = [
+    { key: "unassigned", count: summary.unassigned, one: "ticket non assigné", many: "tickets non assignés", href: "/tickets?vue=UNASSIGNED" },
+    { key: "sla", count: summary.slaAtRisk, one: "délai en danger", many: "délais en danger", href: "/tickets?vue=SLA" },
+    { key: "escalated", count: summary.escalated, one: "ticket escaladé", many: "tickets escaladés", href: "/tickets?statut=ESCALATED" },
+  ];
+  const total = items.reduce((sum, item) => sum + item.count, 0);
+  return (
+    <section aria-label="À traiter maintenant" className="flex flex-col gap-2 sm:flex-row sm:items-center sm:gap-3">
+      <h2 className="text-sm font-medium text-muted-foreground">À traiter maintenant</h2>
+      {total === 0 ? (
+        <p className="text-sm text-signal-moss-fg">Rien en attente : tout est assigné et dans les délais.</p>
+      ) : (
+        <ul className="flex flex-wrap gap-2">
+          {items.map((item) => (
+            <li key={item.key}>
+              <Link
+                href={item.href}
+                className={cn(
+                  "inline-flex items-center gap-1.5 rounded-full border px-3 py-1 text-sm transition-colors hover:bg-muted focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none",
+                  item.count > 0 ? "border-terracotta/40 text-foreground" : "text-muted-foreground",
+                )}
+              >
+                <span className="font-mono font-medium tabular-nums">{formatInteger(item.count)}</span>
+                {item.count > 1 ? item.many : item.one}
+              </Link>
+            </li>
+          ))}
+        </ul>
+      )}
+    </section>
+  );
+}
+
 function hasAnyData(stats: DashboardStats): boolean {
   return stats.totalOpen + stats.totalResolved > 0 || stats.byCategory.length > 0;
 }
@@ -324,6 +362,7 @@ export default function DashboardPage() {
   // stats null = chargement termine en echec (pas de comparaison possible).
   const [previous, setPrevious] = useState<{ key: string; stats: DashboardStats | null } | null>(null);
   const [nextSlaTicket, setNextSlaTicket] = useState<TicketRecord | null>(null);
+  const [openSummary, setOpenSummary] = useState<ManagerSummary | null>(null);
 
   useEffect(() => {
     const token = getToken();
@@ -385,14 +424,22 @@ export default function DashboardPage() {
     const token = getToken();
     if (!token || (user && !DASHBOARD_ROLES.has(user.role)) || !user) return;
 
-    Promise.all([getTickets(token, { status: "NEW" }), getTickets(token, { status: "IN_PROGRESS" })])
-      .then(([newTickets, inProgressTickets]) => {
+    Promise.all([
+      getTickets(token, { status: "NEW" }),
+      getTickets(token, { status: "IN_PROGRESS" }),
+      getTickets(token, { status: "ESCALATED" }),
+    ])
+      .then(([newTickets, inProgressTickets, escalatedTickets]) => {
         const withDeadline = [...newTickets, ...inProgressTickets]
           .filter((t): t is TicketRecord & { slaDueAt: string } => t.slaDueAt !== null)
           .sort((a, b) => new Date(a.slaDueAt).getTime() - new Date(b.slaDueAt).getTime());
         setNextSlaTicket(withDeadline[0] ?? null);
+        setOpenSummary(summarizeOpenForManager([...newTickets, ...inProgressTickets, ...escalatedTickets]));
       })
-      .catch(() => setNextSlaTicket(null));
+      .catch(() => {
+        setNextSlaTicket(null);
+        setOpenSummary(null);
+      });
   }, [user]);
 
   useEffect(() => {
@@ -633,6 +680,8 @@ export default function DashboardPage() {
               ) : nextSlaTicket?.slaDueAt ? (
                 <CompactSlaCard ticket={{ ...nextSlaTicket, slaDueAt: nextSlaTicket.slaDueAt }} />
               ) : null}
+
+              {openSummary ? <ActNowRow summary={openSummary} /> : null}
 
               <section aria-label={`Indicateurs clés, ${periodLabel}`}>
                 <ul

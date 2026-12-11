@@ -26,6 +26,7 @@ const ARTICLE_REVIEW_ROLES = new Set(["SUPERVISOR", "ADMIN"]);
 const ADMIN_ROLES = new Set(["ADMIN"]);
 const EMPLOYEE_ROLES = new Set(["EMPLOYEE"]);
 const ALL_ROLES = new Set(["EMPLOYEE", "TECHNICIAN", "SUPERVISOR", "ADMIN"]);
+const SPACE_ROLES = new Set(["EMPLOYEE", "TECHNICIAN"]);
 
 export interface NavItem {
   href: string;
@@ -50,6 +51,9 @@ export const NAV_GROUPS: NavGroup[] = [
     label: "Opérations",
     items: [
       { href: "/dashboard", label: "Tableau de bord", icon: LayoutDashboard, roles: DASHBOARD_ROLES },
+      // Espace personnel : l'employé et le technicien n'y voient que leurs
+      // propres tickets (mêmes données que la liste, filtrées par le serveur).
+      { href: "/mon-espace", label: "Mon espace", icon: LayoutDashboard, roles: SPACE_ROLES },
       // Tous les roles : un EMPLOYEE y voit ses propres tickets (et le bouton
       // "Nouveau ticket"), les autres roles la liste filtree cote serveur.
       { href: "/tickets", label: "Tickets", icon: Ticket, roles: ALL_ROLES },
