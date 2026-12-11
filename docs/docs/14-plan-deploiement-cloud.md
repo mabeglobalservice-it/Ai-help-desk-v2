@@ -68,6 +68,14 @@ Azure App Service / Container Apps (backend NestJS, frontend Next.js)
 | Render/Railway | Variables d'environnement configurées dans le tableau de bord de la plateforme |
 | Azure (cible) | Azure Key Vault, injecté dans les conteneurs via Managed Identity — aucun secret en variable d'environnement statique |
 
+### 6.1 Réglages de sécurité propres à Render
+
+- **Proxy** : le backend fait confiance à `TRUST_PROXY_HOPS` proxys (2 par défaut en production) pour lire l'adresse IP réelle des visiteurs.
+- **Comptes de démonstration** : seuls les comptes en lecture seule peuvent se connecter, sauf si `DEMO_STAFF_LOGIN_ENABLED=true`.
+- **Pièces jointes** : stockées dans la base de données (colonne `content`), elles survivent aux redémarrages et aux redéploiements. Surveillez l'espace utilisé de la base (0,5 Go sur l'offre gratuite de Neon).
+- **Courriels** : `RESEND_API_KEY` et `EMAIL_FROM` (domaine vérifié chez Resend). Sans eux, « Mot de passe oublié » renvoie vers l'administrateur.
+- **Conteneur** : le backend tourne avec l'utilisateur `node`, pas `root`, sur Node 22.
+
 ## 7. Pipeline CI/CD (GitHub Actions)
 
 ```

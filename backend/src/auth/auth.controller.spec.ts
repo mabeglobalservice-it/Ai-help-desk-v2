@@ -2,6 +2,7 @@ import { Test, TestingModule } from '@nestjs/testing';
 import { ConfigService } from '@nestjs/config';
 import { AuthController } from './auth.controller';
 import { AuthService } from './auth.service';
+import { PasswordResetService } from './password-reset.service';
 
 // docs/14-plan-deploiement-cloud.md §2 : en production (Render), frontend
 // et backend sont deux sous-domaines *.onrender.com distincts — des "sites"
@@ -31,6 +32,7 @@ describe('AuthController — attributs du cookie refreshToken', () => {
       controllers: [AuthController],
       providers: [
         { provide: AuthService, useValue: authService },
+        { provide: PasswordResetService, useValue: {} },
         {
           provide: ConfigService,
           useValue: { get: jest.fn().mockReturnValue('30') },

@@ -1,6 +1,7 @@
 "use client";
 
 import { type FormEvent, useState } from "react";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { ApiError, login } from "@/lib/api";
 import { saveSession } from "@/lib/session";
@@ -25,14 +26,16 @@ export default function LoginPage() {
     setIsSubmitting(true);
 
     try {
-      const { accessToken, user } = await login(email, password);
+      const { accessToken, user } = await login(email.trim(), password);
       saveSession(accessToken, user);
       router.push("/tickets");
     } catch (err) {
       setError(
         err instanceof ApiError && err.status === 401
           ? "Email ou mot de passe incorrect."
-          : "Impossible de se connecter pour le moment. Réessayez.",
+          : err instanceof ApiError && err.status === 429
+            ? "Trop de tentatives. Patientez une minute avant de réessayer."
+            : "Impossible de se connecter pour le moment. Le serveur peut mettre jusqu'à une minute à démarrer : réessayez.",
       );
       setIsSubmitting(false);
     }
@@ -96,7 +99,15 @@ export default function LoginPage() {
                   />
                 </div>
                 <div className="space-y-2">
-                  <Label htmlFor="password">Mot de passe</Label>
+                  <div className="flex items-center justify-between">
+                    <Label htmlFor="password">Mot de passe</Label>
+                    <Link
+                      href="/forgot-password"
+                      className="text-sm text-muted-foreground underline-offset-4 hover:text-foreground hover:underline focus-visible:underline"
+                    >
+                      Mot de passe oublié ?
+                    </Link>
+                  </div>
                   <Input
                     id="password"
                     name="password"

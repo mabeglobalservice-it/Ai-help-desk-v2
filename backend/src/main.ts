@@ -1,4 +1,5 @@
 import { NestFactory } from '@nestjs/core';
+import type { NestExpressApplication } from '@nestjs/platform-express';
 import { ValidationPipe } from '@nestjs/common';
 import { IoAdapter } from '@nestjs/platform-socket.io';
 import { DocumentBuilder, SwaggerModule } from '@nestjs/swagger';
@@ -12,8 +13,24 @@ async function bootstrap() {
   // que app.useLogger() ne branche Pino : visible meme si le bootstrap
   // plante avant ce point (bufferLogs retiendrait sinon tout log Nest).
   console.log('[bootstrap] Starting Nest application...');
-  const app = await NestFactory.create(AppModule, { bufferLogs: true });
+  const app = await NestFactory.create<NestExpressApplication>(AppModule, {
+    bufferLogs: true,
+  });
   app.useLogger(app.get(Logger));
+  // Derrière le proxy de Render, l'adresse vue par Express est celle du
+  // proxy : sans ce réglage, tous les visiteurs partagent la même limite de
+  // connexions (ThrottlerGuard compte par req.ip) et un recruteur peut en
+  // bloquer un autre. TRUST_PROXY_HOPS = nombre de proxys de confiance
+  // devant l'API (2 observé sur Render) ; trop haut, un client pourrait
+  // falsifier son adresse via X-Forwarded-For, d'où un nombre plutôt que
+  // `true`. 0 en local.
+  const trustProxyHops = Number(
+    process.env.TRUST_PROXY_HOPS ??
+      (process.env.NODE_ENV === 'production' ? '2' : '0'),
+  );
+  if (Number.isInteger(trustProxyHops) && trustProxyHops > 0) {
+    app.set('trust proxy', trustProxyHops);
+  }
   // CSP par defaut de Helmet cassee le Swagger UI (scripts/styles inline) :
   // desactivee en dev/staging ou Swagger est monte (voir plus bas), activee
   // en production ou seule l'API JSON est servie.

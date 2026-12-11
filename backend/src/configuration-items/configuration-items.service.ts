@@ -6,7 +6,7 @@ import {
 } from '@nestjs/common';
 import { PrismaService } from '../prisma/prisma.service';
 import { AuditLogService } from '../audit-log/audit-log.service';
-import { Prisma, TicketStatus } from '../../generated/prisma/client';
+import { Prisma, Role, TicketStatus } from '../../generated/prisma/client';
 import { CreateConfigurationItemDto } from './dto/create-configuration-item.dto';
 import { UpdateConfigurationItemDto } from './dto/update-configuration-item.dto';
 import { FindConfigurationItemsQueryDto } from './dto/find-configuration-items-query.dto';
@@ -79,7 +79,14 @@ export class ConfigurationItemsService {
     });
   }
 
-  async findOne(id: string) {
+  async findOne(id: string, requester?: { userId: string; role: Role }) {
+    // Un employé ne voit que ses propres tickets liés à l'actif (titres et
+    // références des autres employés = données qui ne le concernent pas) —
+    // mêmes bornes que TicketsService pour le rôle EMPLOYEE.
+    const ticketsWhere =
+      requester && requester.role === Role.EMPLOYEE
+        ? { employeeId: requester.userId }
+        : undefined;
     const ci = await this.prisma.configurationItem.findUnique({
       where: { id },
       include: {
@@ -87,6 +94,7 @@ export class ConfigurationItemsService {
         // Valeur centrale d'une CMDB : savoir quels tickets (donc quels
         // incidents) concernent cet actif, pour evaluer l'impact.
         tickets: {
+          where: ticketsWhere,
           select: {
             id: true,
             reference: true,

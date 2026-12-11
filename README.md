@@ -73,7 +73,7 @@ ai-help-desk-v2/
 
 ## Prérequis
 
-- Node.js 20+
+- Node.js 22+ (Node 20 n'est plus maintenu depuis avril 2026)
 - npm
 - PostgreSQL 16+ (installation locale **ou** Docker — voir ci-dessous)
 
@@ -125,6 +125,10 @@ cp .env.example .env
 | `RESEND_API_KEY` | Clé API [Resend](https://resend.com/api-keys), utilisée pour envoyer un email à chaque notification (assignation de ticket, nouveau commentaire) |
 | `ANTHROPIC_API_KEY` | Clé API [Anthropic](https://console.anthropic.com/settings/keys), utilisée pour l'analyse IA d'un ticket à la création (`POST /tickets/ai-diagnose`) |
 | `VOYAGE_API_KEY` | Clé API [Voyage AI](https://dashboard.voyageai.com/api-keys), utilisée pour les embeddings de la base de connaissances (RAG). Optionnelle : absente, ou en cas d'échec de l'appel, le système retombe automatiquement sur un vectoriseur local gratuit (voir `backend/src/knowledge/rag/embedding.util.ts`) |
+| `EMAIL_FROM` | Adresse d'expédition des courriels (ex. `AI Help Desk <support@votre-domaine.com>`), sur un domaine vérifié chez Resend. Absente : `onboarding@resend.dev`, qui n'envoie qu'à l'adresse du propriétaire du compte Resend |
+| `PASSWORD_RESET_TOKEN_TTL_MINUTES` | Durée de validité d'un lien « Mot de passe oublié », en minutes. Défaut : 30, plafonné à 120 |
+| `TRUST_PROXY_HOPS` | Nombre de proxys devant le backend, pour lire la vraie adresse IP du visiteur (limitation du nombre de requêtes). Défaut : 2 en production, 0 en local |
+| `DEMO_STAFF_LOGIN_ENABLED` | `true` réactive la connexion des comptes de démonstration du personnel (`@demo.example` qui ne sont pas en lecture seule). Désactivée par défaut : seul le compte visiteur peut se connecter |
 | `REDIS_URL` | Connexion Redis pour la file BullMQ `notifications-delivery` (envoi asynchrone des notifications). Par défaut `redis://localhost:6379`. Optionnelle : Redis indisponible → repli automatique sur l'envoi synchrone (voir `backend/src/notifications-delivery/`) |
 
 **Frontend** (`frontend/.env.local`, à partir de `frontend/.env.local.example`) :
@@ -193,6 +197,8 @@ Cette section est **distincte** des instructions de développement local plus ha
 | `ANTHROPIC_API_KEY` | backend | Requise pour le diagnostic IA (sinon repli local RM-05, voir plus haut) |
 | `VOYAGE_API_KEY` | backend | Optionnelle (RAG) — repli local RM-05 si absente |
 | `TEAMS_WEBHOOK_URL` / `SLACK_WEBHOOK_URL` | backend | Optionnelles |
+| `EMAIL_FROM` | backend | Optionnelle — requise pour que « Mot de passe oublié » envoie à tous les utilisateurs (domaine vérifié chez Resend) |
+| `TRUST_PROXY_HOPS` | backend | Optionnelle — défaut 2 ; essayez 3 si tous les visiteurs se retrouvent bloqués ensemble par la limitation du nombre de requêtes |
 
 `FRONTEND_URL` (backend, CORS) et `NEXT_PUBLIC_API_URL` (frontend) sont tous les deux câblés automatiquement (`fromService`/`RENDER_EXTERNAL_URL` dans `render.yaml`) sur l'URL publique réelle de l'autre service — aucune saisie manuelle nécessaire, y compris au tout premier déploiement. (Historique : `FRONTEND_URL` exigeait autrefois une étape manuelle après coup ; ça causait un blocage CORS silencieux — "Impossible de se connecter" côté frontend — tant qu'elle n'était pas reportée à la main. Corrigé en l'auto-branchant comme `NEXT_PUBLIC_API_URL`.)
 
@@ -211,6 +217,14 @@ npm run create-admin
 ```
 
 Connectez-vous ensuite normalement sur le frontend déployé avec cet email/mot de passe. Tous les autres comptes se créent depuis l'application par un Admin (`POST /users`). Un compte de démonstration en lecture seule (`users.is_read_only = true`) peut s'ajouter directement en base : il consulte tout sans rien modifier, et son usage de l'assistant IA est plafonné par `READ_ONLY_AI_DAILY_LIMIT`.
+
+### Mot de passe oublié
+
+Le lien « Mot de passe oublié ? » de la page de connexion envoie un courriel avec un lien à usage unique, valable 30 minutes. La réponse est identique que l'adresse existe ou non, et les demandes sont limitées. Après le changement, toutes les sessions ouvertes du compte sont fermées.
+
+- **Avec un service de courriel** (`RESEND_API_KEY` et `EMAIL_FROM` sur un domaine vérifié) : l'utilisateur se débrouille seul.
+- **Sans service de courriel** : la page invite l'utilisateur à contacter l'administrateur, qui définit un nouveau mot de passe depuis **Administration → Utilisateurs**. Ce changement ferme aussi toutes les sessions du compte.
+- Les comptes en lecture seule et les comptes de démonstration ne peuvent pas être réinitialisés.
 
 ### Limites du tier gratuit à connaître
 

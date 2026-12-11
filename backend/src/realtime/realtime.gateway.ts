@@ -7,16 +7,21 @@ import {
   WebSocketServer,
 } from '@nestjs/websockets';
 import type { Server, Socket } from 'socket.io';
+import { PrismaService } from '../prisma/prisma.service';
+import { isDemoStaffLoginBlocked } from '../auth/demo-accounts';
 
 interface SocketJwtPayload {
   sub: string;
   role: string;
   isReadOnly?: boolean;
+  iat?: number;
+  exp?: number;
 }
 
 interface AuthenticatedSocketData {
   userId: string;
   role: string;
+  expiryTimer?: ReturnType<typeof setTimeout>;
 }
 
 // docs/11-documentation-api.md §13: evenements temps reel (notification.new,
@@ -35,7 +40,10 @@ export class RealtimeGateway
 
   private readonly logger = new Logger(RealtimeGateway.name);
 
-  constructor(private readonly jwtService: JwtService) {}
+  constructor(
+    private readonly jwtService: JwtService,
+    private readonly prisma: PrismaService,
+  ) {}
 
   async handleConnection(client: Socket) {
     try {
@@ -46,15 +54,53 @@ export class RealtimeGateway
 
       const payload =
         await this.jwtService.verifyAsync<SocketJwtPayload>(token);
-      const data = client.data as AuthenticatedSocketData;
-      data.userId = payload.sub;
-      data.role = payload.role;
 
-      await client.join(`user:${payload.sub}`);
+      // Mêmes contrôles que JwtStrategy : compte actif, rôle et lecture
+      // seule relus en base, jeton antérieur à un changement de mot de passe
+      // refusé.
+      const user = await this.prisma.user.findUnique({
+        where: { id: payload.sub },
+        select: {
+          id: true,
+          email: true,
+          role: true,
+          isActive: true,
+          isReadOnly: true,
+          passwordChangedAt: true,
+        },
+      });
+      if (!user || !user.isActive || isDemoStaffLoginBlocked(user)) {
+        throw new Error('inactive user');
+      }
+      if (
+        user.passwordChangedAt &&
+        typeof payload.iat === 'number' &&
+        // iat est en secondes : un jeton émis la même seconde que le
+        // changement reste accepté (celui de la reconnexion qui suit).
+        payload.iat < Math.floor(user.passwordChangedAt.getTime() / 1000)
+      ) {
+        throw new Error('token issued before password change');
+      }
+
+      const data = client.data as AuthenticatedSocketData;
+      data.userId = user.id;
+      data.role = user.role;
+
+      // Le socket ne vit pas plus longtemps que le jeton qui l'a ouvert : le
+      // frontend se reconnecte avec le nouveau jeton après rafraîchissement.
+      if (typeof payload.exp === 'number') {
+        const remainingMs = payload.exp * 1000 - Date.now();
+        data.expiryTimer = setTimeout(
+          () => client.disconnect(true),
+          Math.max(remainingMs, 0),
+        );
+      }
+
+      await client.join(`user:${user.id}`);
       // Les diffusions par rôle (ex. ticket.created) transportent les emails
       // des utilisateurs : un compte en lecture seule ne les reçoit pas.
-      if (!payload.isReadOnly) {
-        await client.join(`role:${payload.role}`);
+      if (!user.isReadOnly) {
+        await client.join(`role:${user.role}`);
       }
     } catch (error) {
       this.logger.warn(
@@ -64,8 +110,11 @@ export class RealtimeGateway
     }
   }
 
-  handleDisconnect() {
-    // no-op: Socket.IO removes the client from its rooms automatically
+  handleDisconnect(client: Socket) {
+    // Socket.IO retire le client de ses rooms automatiquement ; seul le
+    // minuteur d'expiration est à nettoyer.
+    const data = client.data as AuthenticatedSocketData | undefined;
+    if (data?.expiryTimer) clearTimeout(data.expiryTimer);
   }
 
   private extractToken(client: Socket): string | undefined {

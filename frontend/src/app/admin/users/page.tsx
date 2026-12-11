@@ -78,6 +78,14 @@ export default function AdminUsersPage() {
   const [isSubmitting, setIsSubmitting] = useState(false);
   const nameInputRef = useRef<HTMLInputElement>(null);
 
+  // Réinitialisation du mot de passe par l'Admin (repli quand aucun service
+  // de courriel n'est configuré pour « Mot de passe oublié »).
+  const [resetTarget, setResetTarget] = useState<AdminUser | null>(null);
+  const [resetPassword, setResetPassword] = useState("");
+  const [resetConfirm, setResetConfirm] = useState("");
+  const [resetError, setResetError] = useState<string | null>(null);
+  const [isResetting, setIsResetting] = useState(false);
+
   const loadUsers = useCallback(
     (token: string) => {
       return getUsers(token)
@@ -188,6 +196,44 @@ export default function AdminUsersPage() {
       await loadUsers(token);
     } catch (err) {
       setRowError(err instanceof ApiError ? err.message : "Impossible de modifier l'équipe pour le moment.");
+    }
+  }
+
+  function openResetPassword(targetUser: AdminUser) {
+    setResetTarget(targetUser);
+    setResetPassword("");
+    setResetConfirm("");
+    setResetError(null);
+  }
+
+  async function handleResetPassword(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (!resetTarget) return;
+    if (resetPassword !== resetConfirm) {
+      setResetError("Les deux mots de passe ne sont pas identiques.");
+      return;
+    }
+    const token = getToken();
+    if (!token) {
+      router.replace("/login");
+      return;
+    }
+    setIsResetting(true);
+    setResetError(null);
+    try {
+      await updateUser(token, resetTarget.id, { password: resetPassword });
+      toast.success(
+        `Mot de passe de ${resetTarget.displayName} réinitialisé. Ses sessions ouvertes ont été fermées.`,
+      );
+      setResetTarget(null);
+      setResetPassword("");
+      setResetConfirm("");
+    } catch (err) {
+      setResetError(
+        err instanceof ApiError ? err.message : "Impossible de réinitialiser le mot de passe pour le moment.",
+      );
+    } finally {
+      setIsResetting(false);
     }
   }
 
@@ -413,6 +459,64 @@ export default function AdminUsersPage() {
             </CardContent>
           </Card>
 
+          {resetTarget ? (
+            <Card>
+              <CardHeader>
+                <CardTitle className="text-xl">
+                  Réinitialiser le mot de passe de {resetTarget.displayName}
+                </CardTitle>
+                <CardDescription>
+                  Communiquez le nouveau mot de passe à la personne de vive voix, jamais par
+                  courriel. Toutes ses sessions ouvertes seront fermées.
+                </CardDescription>
+              </CardHeader>
+              <CardContent>
+                <form onSubmit={handleResetPassword} className="grid gap-4 sm:max-w-md">
+                  <div className="grid gap-2">
+                    <Label htmlFor="reset-user-password">Nouveau mot de passe</Label>
+                    <Input
+                      id="reset-user-password"
+                      type="password"
+                      autoComplete="new-password"
+                      minLength={8}
+                      maxLength={72}
+                      required
+                      value={resetPassword}
+                      onChange={(event) => setResetPassword(event.target.value)}
+                    />
+                    <p className="text-xs text-muted-foreground">8 caractères au minimum.</p>
+                  </div>
+                  <div className="grid gap-2">
+                    <Label htmlFor="reset-user-password-confirm">Confirmer le mot de passe</Label>
+                    <Input
+                      id="reset-user-password-confirm"
+                      type="password"
+                      autoComplete="new-password"
+                      minLength={8}
+                      maxLength={72}
+                      required
+                      value={resetConfirm}
+                      onChange={(event) => setResetConfirm(event.target.value)}
+                    />
+                  </div>
+                  {resetError ? (
+                    <Alert variant="destructive">
+                      <AlertDescription>{resetError}</AlertDescription>
+                    </Alert>
+                  ) : null}
+                  <div className="flex gap-2">
+                    <Button type="submit" disabled={isResetting}>
+                      {isResetting ? "Enregistrement…" : "Enregistrer le mot de passe"}
+                    </Button>
+                    <Button type="button" variant="outline" onClick={() => setResetTarget(null)}>
+                      Annuler
+                    </Button>
+                  </div>
+                </form>
+              </CardContent>
+            </Card>
+          ) : null}
+
           <Card>
             <CardHeader>
               <CardTitle className="text-xl">Utilisateurs</CardTitle>
@@ -571,9 +675,14 @@ export default function AdminUsersPage() {
                             {dateFormatter.format(new Date(rowUser.createdAt))}
                           </TableCell>
                           <TableCell>
-                            <Button variant="outline" size="sm" onClick={() => handleToggleActive(rowUser)}>
-                              {rowUser.isActive ? "Désactiver" : "Activer"}
-                            </Button>
+                            <div className="flex flex-wrap gap-2">
+                              <Button variant="outline" size="sm" onClick={() => handleToggleActive(rowUser)}>
+                                {rowUser.isActive ? "Désactiver" : "Activer"}
+                              </Button>
+                              <Button variant="outline" size="sm" onClick={() => openResetPassword(rowUser)}>
+                                Mot de passe
+                              </Button>
+                            </div>
                           </TableCell>
                         </TableRow>
                       ))}

@@ -135,6 +135,39 @@ export async function login(email: string, password: string): Promise<LoginRespo
   return response.json();
 }
 
+// « Mot de passe oublié » : routes publiques, sans jeton.
+export async function getPasswordResetStatus(): Promise<{ emailEnabled: boolean }> {
+  const response = await fetch(`${API_URL}/auth/password-reset/status`);
+  if (!response.ok) {
+    throw new ApiError(response.status, await parseErrorMessage(response));
+  }
+  return response.json();
+}
+
+export async function requestPasswordReset(email: string): Promise<{ message: string }> {
+  const response = await fetch(`${API_URL}/auth/forgot-password`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ email }),
+  });
+  if (!response.ok) {
+    throw new ApiError(response.status, await parseErrorMessage(response));
+  }
+  return response.json();
+}
+
+export async function resetPassword(token: string, newPassword: string): Promise<{ message: string }> {
+  const response = await fetch(`${API_URL}/auth/reset-password`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ token, newPassword }),
+  });
+  if (!response.ok) {
+    throw new ApiError(response.status, await parseErrorMessage(response));
+  }
+  return response.json();
+}
+
 // Revokes the refresh token server-side (read from the httpOnly cookie).
 // Best-effort: callers should clear the local session regardless of whether
 // this succeeds.
@@ -778,6 +811,8 @@ export interface UpdateUserInput {
   departmentId?: string;
   teamId?: string | null;
   canApproveAutomations?: boolean;
+  // Réinitialisation par un Admin : ferme aussi toutes les sessions du compte.
+  password?: string;
 }
 
 export function updateUser(token: string, id: string, input: UpdateUserInput): Promise<AdminUser> {

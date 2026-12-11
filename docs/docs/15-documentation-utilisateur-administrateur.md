@@ -9,6 +9,8 @@
 ### A.1 Se connecter
 Cliquez sur **Se connecter avec Microsoft** et utilisez votre compte professionnel habituel. Aucun nouveau mot de passe à retenir.
 
+Dans la version actuelle (connexion par courriel et mot de passe), un oubli se règle avec le lien **Mot de passe oublié ?** sous le champ du mot de passe. Vous recevez un courriel avec un lien valable 30 minutes, utilisable une seule fois. Après le changement, toutes vos sessions ouvertes sont fermées : reconnectez-vous avec le nouveau mot de passe. Si l'application indique que l'envoi de courriels n'est pas configuré, demandez à votre administrateur de réinitialiser votre mot de passe.
+
 ### A.2 Signaler un problème
 1. Depuis l'onglet **Nouvelle demande**, décrivez votre problème avec vos propres mots (ex. *« mon écran reste noir au démarrage »*)
 2. Vous pouvez aussi cliquer directement sur une catégorie (Réseau, Matériel, Logiciel, Accès) si vous savez déjà de quoi il s'agit
@@ -72,6 +74,8 @@ Comme les techniciens habilités, vous pouvez approuver ou rejeter des actions p
 
 ### D.1 Gérer les utilisateurs et les rôles
 Dans **Administration → Utilisateurs**, les comptes sont synchronisés automatiquement depuis Microsoft Entra ID. Assignez ou modifiez le rôle applicatif (employé, technicien, superviseur, administrateur) et les spécialités des techniciens.
+
+**Réinitialiser le mot de passe d'un utilisateur** (solution de repli quand aucun service de courriel n'est configuré) : modifiez le compte et saisissez un nouveau mot de passe. Toutes les sessions de l'utilisateur sont fermées immédiatement. Le mot de passe n'apparaît jamais dans le journal d'audit, seule la mention « Mot de passe réinitialisé par un Admin » y figure. Désactiver un compte ferme aussi ses sessions, et la modification d'un rôle s'applique dès la requête suivante.
 
 ### D.2 Configurer les intégrations
 **Administration → Intégrations** permet de connecter :

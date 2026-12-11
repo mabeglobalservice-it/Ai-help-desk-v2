@@ -57,8 +57,9 @@ export class ConfigurationItemsController {
     description: 'Accessible à tout utilisateur authentifié',
   })
   @Get(':id')
-  findOne(@Param('id') id: string) {
-    return this.configurationItemsService.findOne(id);
+  findOne(@Param('id') id: string, @Req() req: Request) {
+    const requester = req.user as { userId: string; role: Role };
+    return this.configurationItemsService.findOne(id, requester);
   }
 
   @ApiOperation({
