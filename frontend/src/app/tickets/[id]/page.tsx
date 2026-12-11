@@ -1165,7 +1165,18 @@ export default function TicketDetailPage() {
                       placeholder="Ajouter un commentaire..."
                       rows={3}
                       required
+                      aria-describedby="new-comment-hint"
+                      onKeyDown={(event) => {
+                        // Ctrl+Entrée (ou Cmd+Entrée) envoie sans quitter le clavier.
+                        if (event.key === "Enter" && (event.ctrlKey || event.metaKey)) {
+                          event.preventDefault();
+                          event.currentTarget.form?.requestSubmit();
+                        }
+                      }}
                     />
+                    <p id="new-comment-hint" className="text-xs text-muted-foreground">
+                      Ctrl+Entrée pour envoyer.
+                    </p>
                     {commentError ? (
                       <Alert variant="destructive">
                         <AlertDescription>{commentError}</AlertDescription>

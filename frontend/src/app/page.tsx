@@ -2,13 +2,14 @@
 
 import { useEffect } from "react";
 import { useRouter } from "next/navigation";
-import { getToken } from "@/lib/session";
+import { getSessionUser, getToken } from "@/lib/session";
+import { homePathForRole } from "@/lib/roles";
 
 export default function Home() {
   const router = useRouter();
 
   useEffect(() => {
-    router.replace(getToken() ? "/tickets" : "/login");
+    router.replace(getToken() ? homePathForRole(getSessionUser()?.role) : "/login");
   }, [router]);
 
   return null;
