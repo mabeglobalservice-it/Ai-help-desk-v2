@@ -3,6 +3,7 @@ import {
   Controller,
   Get,
   Param,
+  ParseUUIDPipe,
   Post,
   Req,
   StreamableFile,
@@ -18,17 +19,13 @@ import {
   ApiOperation,
   ApiTags,
 } from '@nestjs/swagger';
-import { createReadStream, mkdirSync } from 'fs';
-import { diskStorage } from 'multer';
-import { extname, join } from 'path';
-import { randomUUID } from 'crypto';
+import { memoryStorage } from 'multer';
 import type { Request } from 'express';
 import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard';
 import { Role } from '../../generated/prisma/client';
 import { AttachmentsService } from './attachments.service';
 import {
   ALLOWED_ATTACHMENT_MIME_TYPES,
-  ATTACHMENTS_ROOT,
   MAX_ATTACHMENT_SIZE_BYTES,
 } from './attachments.constants';
 
@@ -45,7 +42,10 @@ export class AttachmentsController {
       "Réservé à l'employé propriétaire, au technicien assigné, ou aux rôles SUPERVISOR/ADMIN (RM-04)",
   })
   @Get()
-  findAll(@Param('ticketId') ticketId: string, @Req() req: Request) {
+  findAll(
+    @Param('ticketId', ParseUUIDPipe) ticketId: string,
+    @Req() req: Request,
+  ) {
     const requester = req.user as { userId: string; role: Role };
     return this.attachmentsService.findAllForTicket(ticketId, requester);
   }
@@ -65,20 +65,11 @@ export class AttachmentsController {
   @Post()
   @UseInterceptors(
     FileInterceptor('file', {
-      storage: diskStorage({
-        destination: (req, _file, callback) => {
-          const dir = join(
-            ATTACHMENTS_ROOT,
-            (req.params as { ticketId: string }).ticketId,
-          );
-          mkdirSync(dir, { recursive: true });
-          callback(null, dir);
-        },
-        filename: (_req, file, callback) => {
-          callback(null, `${randomUUID()}${extname(file.originalname)}`);
-        },
-      }),
-      limits: { fileSize: MAX_ATTACHMENT_SIZE_BYTES },
+      // En mémoire (10 Mo max) : rien n'est écrit tant que les droits sur
+      // le ticket ne sont pas vérifiés (AttachmentsService.create), puis le
+      // contenu est stocké en base (le disque Render est éphémère).
+      storage: memoryStorage(),
+      limits: { fileSize: MAX_ATTACHMENT_SIZE_BYTES, files: 1 },
       fileFilter: (_req, file, callback) => {
         if (!ALLOWED_ATTACHMENT_MIME_TYPES.includes(file.mimetype)) {
           callback(
@@ -94,7 +85,7 @@ export class AttachmentsController {
     }),
   )
   async create(
-    @Param('ticketId') ticketId: string,
+    @Param('ticketId', ParseUUIDPipe) ticketId: string,
     @UploadedFile() file: Express.Multer.File,
     @Req() req: Request,
   ) {
@@ -113,8 +104,8 @@ export class AttachmentsController {
   })
   @Get(':attachmentId/download')
   async download(
-    @Param('ticketId') ticketId: string,
-    @Param('attachmentId') attachmentId: string,
+    @Param('ticketId', ParseUUIDPipe) ticketId: string,
+    @Param('attachmentId', ParseUUIDPipe) attachmentId: string,
     @Req() req: Request,
   ) {
     const requester = req.user as { userId: string; role: Role };
@@ -123,13 +114,11 @@ export class AttachmentsController {
       attachmentId,
       requester,
     );
-    const filePath = this.attachmentsService.resolveFilePath(
-      ticketId,
-      attachment.storedFileName,
-    );
+    const content = await this.attachmentsService.readContent(attachment);
 
-    return new StreamableFile(createReadStream(filePath), {
+    return new StreamableFile(content, {
       type: attachment.mimeType,
+      length: content.length,
       disposition: `attachment; filename*=UTF-8''${encodeURIComponent(attachment.fileName)}`,
     });
   }

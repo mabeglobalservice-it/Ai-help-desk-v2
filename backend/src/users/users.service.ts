@@ -94,6 +94,9 @@ export class UsersService {
         data: {
           email: dto.email,
           passwordHash,
+          // Un nouveau mot de passe invalide les jetons d'accès déjà émis
+          // (voir auth/strategies/jwt.strategy.ts).
+          passwordChangedAt: passwordHash ? new Date() : undefined,
           displayName: dto.displayName,
           role: dto.role,
           departmentId: dto.departmentId,
@@ -164,6 +167,16 @@ export class UsersService {
 
     const updated = await this.updateUserRecord(id, dto, passwordHash);
 
+    // Mot de passe changé par l'Admin (ex. « mot de passe oublié » sans
+    // service courriel) ou compte désactivé : toutes les sessions ouvertes
+    // de cet utilisateur sont fermées.
+    if (passwordHash || dto.isActive === false) {
+      await this.prisma.refreshToken.updateMany({
+        where: { userId: id, revoked: false },
+        data: { revoked: true },
+      });
+    }
+
     await this.auditLogService.record({
       actorId,
       action: 'USER_UPDATED',
@@ -171,6 +184,10 @@ export class UsersService {
       targetId: id,
       beforeState: adminSnapshot(before),
       afterState: adminSnapshot(updated),
+      // Jamais le mot de passe lui-même : seulement le fait qu'il a changé.
+      reason: passwordHash
+        ? 'Mot de passe réinitialisé par un Admin'
+        : undefined,
     });
 
     return updated;

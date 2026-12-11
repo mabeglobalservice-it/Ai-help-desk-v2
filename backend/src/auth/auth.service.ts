@@ -5,6 +5,7 @@ import { Cron, CronExpression } from '@nestjs/schedule';
 import * as bcrypt from 'bcrypt';
 import { randomBytes, createHash } from 'crypto';
 import { PrismaService } from '../prisma/prisma.service';
+import { isDemoStaffLoginBlocked } from './demo-accounts';
 
 const REFRESH_TOKEN_BYTES = 64;
 
@@ -71,7 +72,12 @@ export class AuthService {
   async login(email: string, password: string) {
     const user = await this.prisma.user.findUnique({ where: { email } });
 
-    if (!user || !user.passwordHash || !user.isActive) {
+    if (
+      !user ||
+      !user.passwordHash ||
+      !user.isActive ||
+      isDemoStaffLoginBlocked(user)
+    ) {
       throw new UnauthorizedException('Identifiants invalides');
     }
 
@@ -108,7 +114,8 @@ export class AuthService {
       !stored ||
       stored.revoked ||
       stored.expiresAt < new Date() ||
-      !stored.user.isActive
+      !stored.user.isActive ||
+      isDemoStaffLoginBlocked(stored.user)
     ) {
       throw new UnauthorizedException('Refresh token invalide ou expiré');
     }
@@ -129,6 +136,16 @@ export class AuthService {
     const tokenHash = this.hashToken(rawRefreshToken);
     await this.prisma.refreshToken.updateMany({
       where: { tokenHash, userId },
+      data: { revoked: true },
+    });
+  }
+
+  // Déconnecte l'utilisateur de tous ses appareils : appelé après un
+  // changement de mot de passe (réinitialisation, Admin) ou une
+  // désactivation du compte.
+  async revokeAllSessions(userId: string): Promise<void> {
+    await this.prisma.refreshToken.updateMany({
+      where: { userId, revoked: false },
       data: { revoked: true },
     });
   }

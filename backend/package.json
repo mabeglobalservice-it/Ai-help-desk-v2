@@ -126,5 +126,11 @@
     "esbuild@0.28.1": true,
     "bcrypt@6.0.0": true,
     "@scarf/scarf": false
+  },
+  "engines": {
+    "node": ">=22"
+  },
+  "overrides": {
+    "effect": "3.22.6"
   }
 }

@@ -8,7 +8,7 @@ import { useSessionUser } from "@/lib/use-session-user";
 
 // Pages hors application (connexion, redirection d'accueil) : pas de barre
 // laterale.
-const BARE_ROUTES = new Set(["/", "/login"]);
+const BARE_ROUTES = new Set(["/", "/login", "/forgot-password", "/reset-password"]);
 
 // Meme cookie que celui ecrit par SidebarProvider a chaque repli/depli.
 const SIDEBAR_COOKIE = "sidebar_state";

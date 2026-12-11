@@ -125,6 +125,66 @@ describe('AuthService', () => {
     });
   });
 
+  describe('login — comptes de démonstration', () => {
+    const originalFlag = process.env.DEMO_STAFF_LOGIN_ENABLED;
+    afterEach(() => {
+      if (originalFlag === undefined)
+        delete process.env.DEMO_STAFF_LOGIN_ENABLED;
+      else process.env.DEMO_STAFF_LOGIN_ENABLED = originalFlag;
+    });
+
+    it('refuse un compte de démo non lecture seule, même avec le bon mot de passe', async () => {
+      delete process.env.DEMO_STAFF_LOGIN_ENABLED;
+      prisma.user.findUnique.mockResolvedValue({
+        ...activeUser,
+        email: 'superviseur@demo.example',
+        isReadOnly: false,
+      });
+      (bcrypt.compare as jest.Mock).mockResolvedValue(true);
+
+      await expect(
+        service.login('superviseur@demo.example', 'correct'),
+      ).rejects.toThrow(UnauthorizedException);
+      expect(prisma.refreshToken.create).not.toHaveBeenCalled();
+    });
+
+    it('accepte le visiteur en lecture seule', async () => {
+      delete process.env.DEMO_STAFF_LOGIN_ENABLED;
+      prisma.user.findUnique.mockResolvedValue({
+        ...activeUser,
+        email: 'visiteur@demo.example',
+        isReadOnly: true,
+      });
+      (bcrypt.compare as jest.Mock).mockResolvedValue(true);
+
+      const result = await service.login('visiteur@demo.example', 'correct');
+      expect(result.accessToken).toBe('signed.jwt.token');
+    });
+
+    it('accepte les comptes de démo quand DEMO_STAFF_LOGIN_ENABLED=true', async () => {
+      process.env.DEMO_STAFF_LOGIN_ENABLED = 'true';
+      prisma.user.findUnique.mockResolvedValue({
+        ...activeUser,
+        email: 'superviseur@demo.example',
+        isReadOnly: false,
+      });
+      (bcrypt.compare as jest.Mock).mockResolvedValue(true);
+
+      const result = await service.login('superviseur@demo.example', 'correct');
+      expect(result.accessToken).toBe('signed.jwt.token');
+    });
+  });
+
+  describe('revokeAllSessions', () => {
+    it("révoque tous les refresh tokens actifs de l'utilisateur", async () => {
+      await service.revokeAllSessions('user-1');
+      expect(prisma.refreshToken.updateMany).toHaveBeenCalledWith({
+        where: { userId: 'user-1', revoked: false },
+        data: { revoked: true },
+      });
+    });
+  });
+
   describe('refresh', () => {
     const storedToken = {
       id: 'rt-1',

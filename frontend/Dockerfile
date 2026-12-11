@@ -1,14 +1,14 @@
 # docs/07-architecture-logicielle.md §10, docs/14-plan-deploiement-cloud.md §3
-# `node:20-slim` (Debian, glibc) plutot qu'alpine : "sharp" (optimisation
+# `node:22-slim` (Debian, glibc) plutot qu'alpine : "sharp" (optimisation
 # d'images Next.js) est une dependance native dont les binaires precompiles
 # ciblent glibc en priorite — evite d'avoir a installer libc6-compat ou une
 # chaine de compilation juste pour construire l'image.
-FROM node:20-slim AS deps
+FROM node:22-slim AS deps
 WORKDIR /app
 COPY package.json package-lock.json ./
 RUN npm ci
 
-FROM node:20-slim AS builder
+FROM node:22-slim AS builder
 WORKDIR /app
 COPY --from=deps /app/node_modules ./node_modules
 COPY . .
@@ -30,7 +30,7 @@ RUN npm run build
 # https://nextjs.org/docs/app/api-reference/config/next-config-js/output.
 # `public/` et `.next/static/` ne sont PAS inclus automatiquement dans le
 # dossier standalone (documentation officielle) : copie manuelle requise.
-FROM node:20-slim AS runner
+FROM node:22-slim AS runner
 WORKDIR /app
 ENV NODE_ENV=production
 

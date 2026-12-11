@@ -1,13 +1,18 @@
 import {
+  BadRequestException,
   ForbiddenException,
   Injectable,
   NotFoundException,
 } from '@nestjs/common';
-import { unlink } from 'fs/promises';
-import { join } from 'path';
+import { randomUUID } from 'crypto';
+import { readFile } from 'fs/promises';
+import { basename, extname, join } from 'path';
 import { PrismaService } from '../prisma/prisma.service';
 import { Role } from '../../generated/prisma/client';
-import { ATTACHMENTS_ROOT } from './attachments.constants';
+import {
+  contentMatchesMimeType,
+  LEGACY_ATTACHMENTS_ROOT,
+} from './attachments.constants';
 
 const UPLOADER_SELECT = {
   id: true,
@@ -37,14 +42,6 @@ export class AttachmentsService {
     return ticket;
   }
 
-  private async safeDelete(filePath: string) {
-    try {
-      await unlink(filePath);
-    } catch {
-      // best-effort cleanup; nothing to do if the file is already gone
-    }
-  }
-
   // RM-04: memes bornes de visibilite que le ticket lui-meme (voir
   // TicketsService.assertTicketVisible) — sinon un employe ou technicien
   // pourrait lister/telecharger les pieces jointes d'un ticket auquel il
@@ -69,6 +66,7 @@ export class AttachmentsService {
 
     return this.prisma.ticketAttachment.findMany({
       where: { ticketId },
+      omit: { content: true },
       include: { uploadedBy: { select: UPLOADER_SELECT } },
       orderBy: { createdAt: 'asc' },
     });
@@ -87,6 +85,7 @@ export class AttachmentsService {
 
     const attachment = await this.prisma.ticketAttachment.findUnique({
       where: { id: attachmentId },
+      omit: { content: true },
       include: { uploadedBy: { select: UPLOADER_SELECT } },
     });
 
@@ -104,19 +103,19 @@ export class AttachmentsService {
     requester: Requester,
     file: Express.Multer.File,
   ) {
-    const ticket = await this.prisma.ticket.findUnique({
-      where: { id: ticketId },
-    });
-
-    if (!ticket) {
-      await this.safeDelete(file.path);
-      throw new NotFoundException(`Ticket ${ticketId} introuvable`);
-    }
+    // Droits vérifiés avant tout stockage : le fichier n'est encore qu'en
+    // mémoire, rien n'a été écrit.
+    const ticket = await this.findTicketOrThrow(ticketId);
 
     if (!this.canAccessTicket(ticket, requester)) {
-      await this.safeDelete(file.path);
       throw new ForbiddenException(
         "Vous n'êtes pas autorisé à joindre un fichier à ce ticket",
+      );
+    }
+
+    if (!file.buffer || !contentMatchesMimeType(file.buffer, file.mimetype)) {
+      throw new BadRequestException(
+        'Le contenu du fichier ne correspond pas à son type. Vérifiez le fichier et réessayez.',
       );
     }
 
@@ -124,16 +123,45 @@ export class AttachmentsService {
       data: {
         ticketId,
         uploadedById: requester.userId,
-        fileName: file.originalname,
-        storedFileName: file.filename,
+        fileName: basename(file.originalname).slice(0, 255),
+        storedFileName: `${randomUUID()}${extname(file.originalname).slice(0, 16)}`,
         mimeType: file.mimetype,
         size: file.size,
+        content: new Uint8Array(file.buffer),
       },
+      omit: { content: true },
       include: { uploadedBy: { select: UPLOADER_SELECT } },
     });
   }
 
-  resolveFilePath(ticketId: string, storedFileName: string) {
-    return join(ATTACHMENTS_ROOT, ticketId, storedFileName);
+  // Contenu stocké en base ; repli sur l'ancien emplacement disque pour les
+  // pièces jointes créées avant la migration (perdues si le service a
+  // redémarré depuis).
+  async readContent(attachment: {
+    id: string;
+    ticketId: string;
+    storedFileName: string;
+  }): Promise<Buffer> {
+    const row = await this.prisma.ticketAttachment.findUnique({
+      where: { id: attachment.id },
+      select: { content: true },
+    });
+    if (row?.content) {
+      return Buffer.from(row.content);
+    }
+
+    try {
+      return await readFile(
+        join(
+          LEGACY_ATTACHMENTS_ROOT,
+          basename(attachment.ticketId),
+          basename(attachment.storedFileName),
+        ),
+      );
+    } catch {
+      throw new NotFoundException(
+        "Le fichier de cette pièce jointe n'est plus disponible sur le serveur.",
+      );
+    }
   }
 }
