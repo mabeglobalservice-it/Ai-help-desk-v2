@@ -2,6 +2,25 @@
 
 Les changements notables d'AI Help Desk sont listés ici, du plus récent au plus ancien.
 
+## [Non publié] — Plus simple pour chaque rôle (11 décembre 2026)
+
+### Ajouté
+- **Tous** : un écran « Connexion au serveur… » remplace la page blanche quand le serveur gratuit sort de veille (jusqu'à une minute).
+- **Tous** : recherche instantanée dans la liste des tickets (référence, titre, personne, catégorie, équipement), sans tenir compte des accents, avec la touche **/** comme raccourci. Le nombre de résultats s'affiche.
+- **Tous** : vues rapides selon le rôle. Employé : En cours, Résolues. Technicien : À traiter, Délai en danger. Superviseur et admin : en plus, Non assignés.
+- **Technicien, superviseur, admin** : tri par échéance la plus proche.
+- **Employé** : entrée « Signaler un problème » dans le menu, et bouton du même nom quand la liste est vide.
+- **Technicien** : Ctrl+Entrée envoie un commentaire.
+- **Admin** : recherche dans la liste des utilisateurs.
+
+### Modifié
+- Le superviseur et l'admin arrivent sur le tableau de bord après la connexion. L'employé et le technicien arrivent sur leur liste.
+- La liste s'intitule « Mes demandes » pour l'employé et « Mes tickets » pour le technicien. La colonne Employé est masquée pour l'employé, et une colonne Technicien s'affiche pour le superviseur et l'admin.
+- Les filtres de la liste des tickets restent en place en revenant d'un ticket.
+- Le rôle s'affiche en français dans la barre du haut (Technicien au lieu de TECHNICIAN).
+- La liste des tickets et celle des utilisateurs défilent horizontalement sur téléphone au lieu d'être coupées.
+- Le formulaire de réinitialisation du mot de passe reçoit le curseur à son ouverture, même si l'admin a cliqué en bas de la liste.
+
 ## [Non publié] — Correctifs de sécurité et « Mot de passe oublié » (11 décembre 2026)
 
 ### Ajouté

@@ -24,6 +24,7 @@ const KNOWLEDGE_ROLES = new Set(["EMPLOYEE", "TECHNICIAN", "SUPERVISOR", "ADMIN"
 const APPROVAL_ROLES = new Set(["TECHNICIAN", "SUPERVISOR", "ADMIN"]);
 const ARTICLE_REVIEW_ROLES = new Set(["SUPERVISOR", "ADMIN"]);
 const ADMIN_ROLES = new Set(["ADMIN"]);
+const EMPLOYEE_ROLES = new Set(["EMPLOYEE"]);
 const ALL_ROLES = new Set(["EMPLOYEE", "TECHNICIAN", "SUPERVISOR", "ADMIN"]);
 
 export interface NavItem {
@@ -53,6 +54,8 @@ export const NAV_GROUPS: NavGroup[] = [
       // "Nouveau ticket"), les autres roles la liste filtree cote serveur.
       { href: "/tickets", label: "Tickets", icon: Ticket, roles: ALL_ROLES },
       { href: "/admin/sla-policies", label: "SLA", icon: ShieldCheck, roles: DASHBOARD_ROLES },
+      // L'employé crée ses demandes depuis le menu, sans passer par la liste.
+      { href: "/tickets/new", label: "Signaler un problème", icon: MessageSquareText, roles: EMPLOYEE_ROLES, readOnly: "hide" },
       { href: "/tickets/new", label: "Diagnostic IA", icon: MessageSquareText, roles: ALL_ROLES, readOnly: "only" },
       { href: "/automation/approvals", label: "Approbations", icon: CircleCheckBig, roles: APPROVAL_ROLES, readOnly: "hide" },
     ],

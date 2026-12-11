@@ -12,13 +12,13 @@ Cliquez sur **Se connecter avec Microsoft** et utilisez votre compte professionn
 Dans la version actuelle (connexion par courriel et mot de passe), un oubli se règle avec le lien **Mot de passe oublié ?** sous le champ du mot de passe. Vous recevez un courriel avec un lien valable 30 minutes, utilisable une seule fois. Après le changement, toutes vos sessions ouvertes sont fermées : reconnectez-vous avec le nouveau mot de passe. Si l'application indique que l'envoi de courriels n'est pas configuré, demandez à votre administrateur de réinitialiser votre mot de passe.
 
 ### A.2 Signaler un problème
-1. Depuis l'onglet **Nouvelle demande**, décrivez votre problème avec vos propres mots (ex. *« mon écran reste noir au démarrage »*)
+1. Dans le menu, cliquez sur **Signaler un problème** (aussi proposé sur la page **Mes demandes** quand elle est vide), puis décrivez votre problème avec vos propres mots (ex. *« mon écran reste noir au démarrage »*)
 2. Vous pouvez aussi cliquer directement sur une catégorie (Réseau, Matériel, Logiciel, Accès) si vous savez déjà de quoi il s'agit
 3. Suivez les étapes proposées, en les cochant au fur et à mesure
 4. Si le problème persiste après les étapes, cliquez **Le problème persiste** — un ticket sera créé automatiquement et assigné au bon technicien
 
 ### A.3 Suivre mes demandes
-L'onglet **Historique** liste toutes vos demandes passées et actives, avec leur statut (Nouveau, En cours, Résolu, Escaladé). Cliquez sur une demande pour voir le détail complet.
+La page **Mes demandes** liste toutes vos demandes passées et actives, avec leur statut (Nouveau, En cours, Résolu, Escaladé). Les boutons **En cours** et **Résolues** trient la liste en un clic, et la barre de recherche retrouve une demande par sa référence ou son titre. Cliquez sur une demande pour voir le détail complet : en revenant, vous retrouvez la liste telle que vous l'aviez laissée.
 
 ### A.4 Évaluer une résolution
 Une fois votre ticket marqué résolu, vous recevrez une invitation à indiquer si la solution vous convient — ça aide l'équipe IT à s'améliorer.
@@ -35,9 +35,16 @@ Une fois votre ticket marqué résolu, vous recevrez une invitation à indiquer 
 ### B.1 Mon tableau de bord
 L'onglet **Tableau technicien** affiche vos tickets actifs, triés par priorité. Chaque ticket montre le résumé, la catégorie, et les étapes déjà tentées par l'employé — vous n'avez pas à répéter le diagnostic de base.
 
+La page **Mes tickets** regroupe les tickets qui vous sont assignés :
+- **À traiter** masque les tickets résolus, **Délai en danger** ne garde que ceux dont le délai est dépassé ou presque.
+- **Trier par → Échéance la plus proche** place en tête le ticket à traiter en premier.
+- La recherche (raccourci : touche **/**) trouve un ticket par référence, titre, employé ou équipement, sans tenir compte des accents.
+- Vos filtres restent en place quand vous ouvrez un ticket puis revenez à la liste.
+
 ### B.2 Traiter un ticket
 - **Prendre en charge** : signale que vous commencez à travailler dessus
 - **Résoudre** : marque le ticket comme terminé (ajoutez une note de résolution si possible, pour enrichir la base de connaissances)
+- **Commenter** : **Ctrl+Entrée** (ou **Cmd+Entrée** sur Mac) envoie le commentaire sans quitter le clavier
 - **Réassigner** : redirige le ticket vers un collègue si vous n'êtes pas disponible ou pas le bon spécialiste
 
 ### B.3 Utiliser la recherche documentaire
@@ -54,7 +61,9 @@ Si vous êtes habilité à approuver, l'onglet **Approbations en attente** liste
 ## Partie C — Guide du superviseur
 
 ### C.1 Vue d'équipe
-Le tableau de bord superviseur affiche le respect des SLA, le délai moyen de résolution, et la charge par technicien en temps réel.
+À la connexion, le superviseur et l'administrateur arrivent directement sur le tableau de bord. Le tableau de bord superviseur affiche le respect des SLA, le délai moyen de résolution, et la charge par technicien en temps réel.
+
+Sur la page **Tickets**, la vue **Non assignés** liste les tickets ouverts sans technicien, et la colonne **Technicien** indique qui traite quoi. Combinez-la avec **Trier par → Échéance la plus proche** pour répartir d'abord les tickets les plus pressés.
 
 ### C.2 Gérer les SLA
 Dans **Paramètres → SLA**, définissez les délais attendus par priorité (ex. Urgente : 1h). Un ticket qui dépasse son délai est automatiquement escaladé et signalé.
@@ -74,6 +83,8 @@ Comme les techniciens habilités, vous pouvez approuver ou rejeter des actions p
 
 ### D.1 Gérer les utilisateurs et les rôles
 Dans **Administration → Utilisateurs**, les comptes sont synchronisés automatiquement depuis Microsoft Entra ID. Assignez ou modifiez le rôle applicatif (employé, technicien, superviseur, administrateur) et les spécialités des techniciens.
+
+Une barre de recherche filtre la liste par nom, courriel, rôle, équipe, département ou statut (« inactif » retrouve les comptes désactivés).
 
 **Réinitialiser le mot de passe d'un utilisateur** (solution de repli quand aucun service de courriel n'est configuré) : modifiez le compte et saisissez un nouveau mot de passe. Toutes les sessions de l'utilisateur sont fermées immédiatement. Le mot de passe n'apparaît jamais dans le journal d'audit, seule la mention « Mot de passe réinitialisé par un Admin » y figure. Désactiver un compte ferme aussi ses sessions, et la modification d'un rôle s'applique dès la requête suivante.
 

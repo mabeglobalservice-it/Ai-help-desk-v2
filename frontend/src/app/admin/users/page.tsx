@@ -20,6 +20,8 @@ import {
 } from "@/lib/api";
 import { clearSession, getToken } from "@/lib/session";
 import { useSessionUser } from "@/lib/use-session-user";
+import { ROLE_LABELS } from "@/lib/roles";
+import { normalizeSearch } from "@/lib/ticket-views";
 import { AppHeader } from "@/components/app-header";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
@@ -44,12 +46,6 @@ import {
 import { Alert, AlertDescription } from "@/components/ui/alert";
 
 const ROLES: Role[] = ["EMPLOYEE", "TECHNICIAN", "SUPERVISOR", "ADMIN"];
-const ROLE_LABELS: Record<Role, string> = {
-  EMPLOYEE: "Employé",
-  TECHNICIAN: "Technicien",
-  SUPERVISOR: "Superviseur",
-  ADMIN: "Admin",
-};
 const NO_DEPARTMENT = "NONE";
 const NO_TEAM = "NONE";
 
@@ -85,6 +81,32 @@ export default function AdminUsersPage() {
   const [resetConfirm, setResetConfirm] = useState("");
   const [resetError, setResetError] = useState<string | null>(null);
   const [isResetting, setIsResetting] = useState(false);
+  const resetInputRef = useRef<HTMLInputElement>(null);
+
+  // Recherche dans la liste : par nom, courriel, rôle, équipe ou département.
+  const [userSearch, setUserSearch] = useState("");
+  const userQuery = normalizeSearch(userSearch);
+  const visibleUsers =
+    users?.filter((candidate) => {
+      if (!userQuery) return true;
+      const haystack = normalizeSearch(
+        [
+          candidate.displayName,
+          candidate.email,
+          ROLE_LABELS[candidate.role],
+          candidate.team?.name ?? "",
+          candidate.department?.name ?? "",
+          candidate.isActive ? "actif" : "inactif",
+        ].join(" "),
+      );
+      return userQuery.split(/\s+/).every((word) => haystack.includes(word));
+    }) ?? null;
+
+  // Le formulaire s'ouvre au-dessus de la liste : on y amène le curseur pour
+  // que l'admin le voie, même s'il a cliqué tout en bas du tableau.
+  useEffect(() => {
+    if (resetTarget) resetInputRef.current?.focus();
+  }, [resetTarget]);
 
   const loadUsers = useCallback(
     (token: string) => {
@@ -476,6 +498,7 @@ export default function AdminUsersPage() {
                     <Label htmlFor="reset-user-password">Nouveau mot de passe</Label>
                     <Input
                       id="reset-user-password"
+                      ref={resetInputRef}
                       type="password"
                       autoComplete="new-password"
                       minLength={8}
@@ -522,6 +545,26 @@ export default function AdminUsersPage() {
               <CardTitle className="text-xl">Utilisateurs</CardTitle>
             </CardHeader>
             <CardContent>
+              <div className="mb-4 flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
+                <div className="w-full sm:max-w-sm">
+                  <Label htmlFor="user-search" className="sr-only">
+                    Rechercher un utilisateur
+                  </Label>
+                  <Input
+                    id="user-search"
+                    type="search"
+                    value={userSearch}
+                    onChange={(event) => setUserSearch(event.target.value)}
+                    placeholder="Rechercher : nom, courriel, rôle, équipe…"
+                    className="text-base sm:text-sm"
+                  />
+                </div>
+                {users ? (
+                  <p className="text-sm text-muted-foreground" aria-live="polite">
+                    {visibleUsers?.length ?? 0} sur {users.length}
+                  </p>
+                ) : null}
+              </div>
               {rowError ? (
                 <Alert variant="destructive" className="mb-4">
                   <AlertDescription>{rowError}</AlertDescription>
@@ -534,7 +577,7 @@ export default function AdminUsersPage() {
               ) : users === null ? (
                 <p className="text-sm text-muted-foreground">Chargement des utilisateurs...</p>
               ) : (
-                <div className="overflow-hidden rounded-md border border-border">
+                <div className="overflow-x-auto rounded-md border border-border">
                   <Table>
                     <TableHeader>
                       <TableRow>
@@ -551,7 +594,7 @@ export default function AdminUsersPage() {
                       </TableRow>
                     </TableHeader>
                     <TableBody>
-                      {users.map((rowUser) => (
+                      {(visibleUsers ?? []).map((rowUser) => (
                         <TableRow key={rowUser.id}>
                           <TableCell className="font-medium">{rowUser.displayName}</TableCell>
                           <TableCell className="text-muted-foreground">{rowUser.email}</TableCell>

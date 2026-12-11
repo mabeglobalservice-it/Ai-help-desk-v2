@@ -7,6 +7,7 @@ import { logout } from "@/lib/api";
 import { clearSession, getToken } from "@/lib/session";
 import { disconnectSocket } from "@/lib/socket";
 import { useSessionUser } from "@/lib/use-session-user";
+import { roleLabel } from "@/lib/roles";
 import { Button } from "@/components/ui/button";
 import { Separator } from "@/components/ui/separator";
 import { SidebarTrigger } from "@/components/ui/sidebar";
@@ -51,7 +52,7 @@ export function AppHeader({ title, action }: AppHeaderProps) {
         {user ? <NotificationsBell /> : null}
         {user ? (
           <span className="hidden max-w-48 truncate text-sm text-muted-foreground lg:inline">
-            {user.displayName} · <span className="font-mono text-xs">{user.role}</span>
+            {user.displayName} · <span className="text-xs">{roleLabel(user.role)}</span>
           </span>
         ) : null}
         <Button variant="outline" size="sm" onClick={handleSignOut} aria-label="Se déconnecter">

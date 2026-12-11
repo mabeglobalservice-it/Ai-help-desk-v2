@@ -5,6 +5,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { ApiError, login } from "@/lib/api";
 import { saveSession } from "@/lib/session";
+import { homePathForRole } from "@/lib/roles";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
@@ -28,7 +29,7 @@ export default function LoginPage() {
     try {
       const { accessToken, user } = await login(email.trim(), password);
       saveSession(accessToken, user);
-      router.push("/tickets");
+      router.push(homePathForRole(user.role));
     } catch (err) {
       setError(
         err instanceof ApiError && err.status === 401
