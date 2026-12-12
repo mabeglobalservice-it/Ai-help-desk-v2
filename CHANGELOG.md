@@ -2,6 +2,20 @@
 
 Les changements notables d'AI Help Desk sont listés ici, du plus récent au plus ancien.
 
+## [Non publié] — Étape 4.5 : réveil gratuit de la démo (12 décembre 2026)
+
+### Ajouté
+- **Démo** : workflow GitHub `Réveil de la démo` (`.github/workflows/reveil-demo.yml`). Il appelle le backend (`/api/v1/health`) et le frontend (`/login`) toutes les 10 minutes, du lundi au vendredi de 8 h à 20 h, heure de Montréal (9 h à 21 h à l'heure d'été). Pendant cette plage, la démo s'ouvre tout de suite au lieu d'attendre environ une minute.
+- **Démo** : bouton **Run workflow** dans l'onglet Actions de GitHub pour réveiller la démo à la main, à n'importe quelle heure, avant une entrevue.
+
+### Pourquoi pas jour et nuit
+- Render accorde 750 heures gratuites par mois pour tout l'espace de travail. Deux services éveillés en continu en demanderaient environ 1 490 : Render suspendrait la démo jusqu'au mois suivant. La plage choisie en consomme environ 550, ce qui laisse de la marge pour les visites du soir et de la fin de semaine.
+
+### Coût et réglages
+- Aucun changement sur Render ni dans `render.yaml`, aucun forfait payant. Les minutes GitHub Actions sont gratuites pour un dépôt public.
+- Si Render ne répond pas, le workflow affiche un avertissement au lieu d'échouer, pour ne pas envoyer un courriel toutes les 10 minutes.
+- Adresses modifiables sans toucher au fichier, par les variables de dépôt `DEMO_BACKEND_URL` et `DEMO_FRONTEND_URL`.
+
 ## [Non publié] — Étape 4.4 : Node 22 et dépendances à jour (12 décembre 2026)
 
 ### Modifié

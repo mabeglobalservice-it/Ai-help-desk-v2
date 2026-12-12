@@ -14,7 +14,7 @@ Projet portfolio conçu et développé par Boubacar Bella Diallo (Mabe), technic
 
 - **Compte en lecture seule** : vous pouvez tout consulter (tableau de bord, tickets, SLA, inventaire, licences, base de connaissances) sans rien modifier. Les adresses email des utilisateurs sont masquées.
 - **Assistant IA** : testez-le avec le lien « Diagnostic IA ». Il est plafonné à 30 messages par jour pour le compte de démonstration.
-- **Premier chargement** : la démo est hébergée sur une offre gratuite et se met en veille. Comptez environ une minute pour qu'elle se réveille.
+- **Premier chargement** : la démo est hébergée sur une offre gratuite. Un workflow GitHub la garde éveillée en semaine de 8 h à 20 h (heure de Montréal) ; en dehors de cette plage, comptez environ une minute pour qu'elle se réveille.
 
 ## Aperçu
 
@@ -231,6 +231,7 @@ Le lien « Mot de passe oublié ? » de la page de connexion envoie un courriel 
 
 - **Le Postgres gratuit expire 30 jours après sa création** (puis 14 jours de grâce pour mettre à niveau avant suppression définitive des données) — voir [Render — Deploy for Free](https://render.com/docs/free). Passez le plan du service Postgres à un tier payant avant l'échéance si le déploiement doit durer au-delà d'une démonstration.
 - Les services web gratuits **se mettent en veille après 15 minutes sans trafic** (~1 minute pour redémarrer à la requête suivante) — normal pour un usage de démonstration/tests entre amis, pas pour un usage en continu.
+- Le workflow `.github/workflows/reveil-demo.yml` appelle le backend (`/api/v1/health`) et le frontend (`/login`) toutes les 10 minutes, du lundi au vendredi de 8 h à 20 h (heure de Montréal). La plage est volontairement limitée : Render accorde **750 heures gratuites par mois** pour tout l'espace de travail, et garder deux services éveillés jour et nuit en demanderait environ 1 490, ce qui suspendrait la démo jusqu'au mois suivant. Sur cette plage, comptez environ 550 heures. Le bouton **Run workflow** (onglet Actions) réveille la démo à la main avant une entrevue. Adresses modifiables par les variables de dépôt `DEMO_BACKEND_URL` et `DEMO_FRONTEND_URL`.
 - Un seul Postgres gratuit et un seul Key Value gratuit par compte Render.
 - Le Key Value gratuit ne persiste rien sur disque (en mémoire uniquement) — cohérent avec le repli RM-05 déjà en place (voir [Notifications asynchrones](#notifications-asynchrones-redis--bullmq)) : un redémarrage ne casse rien, juste une perte du découplage asynchrone le temps que le service revienne.
 
