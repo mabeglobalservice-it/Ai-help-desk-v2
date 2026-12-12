@@ -2,6 +2,16 @@
 
 Les changements notables d'AI Help Desk sont listés ici, du plus récent au plus ancien.
 
+## [Non publié] — Étape 4.1 : afficher le mot de passe (12 décembre 2026)
+
+### Ajouté
+- **Tous** : un bouton en forme d'œil dans le champ mot de passe de la page de connexion, pour afficher ou masquer ce qu'on vient de taper et repérer une faute de frappe avant d'envoyer.
+- **Admin** : le même bouton sur les champs mot de passe de la création d'un compte et de la réinitialisation du mot de passe d'un utilisateur.
+
+### Accessibilité
+- Le bouton se joint au clavier (Tab, puis Entrée ou Espace), ne soumet pas le formulaire et annonce son état aux lecteurs d'écran (« Afficher le mot de passe » / « Masquer le mot de passe », `aria-pressed`).
+- Le mot de passe est masqué par défaut et redevient masqué quand le champ est désactivé.
+
 ## [Non publié] — Un espace par rôle (11 décembre 2026)
 
 ### Ajouté
