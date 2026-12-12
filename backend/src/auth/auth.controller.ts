@@ -73,11 +73,17 @@ export class AuthController {
   @Post('login')
   async login(
     @Body() loginDto: LoginDto,
+    @Req() req: Request,
     @Res({ passthrough: true }) res: Response,
   ) {
+    const userAgent = req.headers['user-agent'];
     const { refreshToken, ...result } = await this.authService.login(
       loginDto.email,
       loginDto.password,
+      {
+        ipAddress: req.ip ?? null,
+        userAgent: typeof userAgent === 'string' ? userAgent : null,
+      },
     );
     this.setRefreshTokenCookie(res, refreshToken);
     return result;

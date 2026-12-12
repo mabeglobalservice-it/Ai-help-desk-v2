@@ -47,6 +47,7 @@ model User {
   notifications             Notification[]
   ticketStatusChanges       TicketStatusHistory[]
   refreshTokens             RefreshToken[]
+  loginEvents               LoginEvent[]
   passwordResetTokens       PasswordResetToken[]
   automationRunsRequested   AutomationRun[]       @relation("AutomationRunsRequested")
   automationRunsExecuted    AutomationRun[]       @relation("AutomationRunsExecuted")
@@ -901,4 +902,35 @@ model IntegrationConfig {
   updatedAt DateTime         @updatedAt @map("updated_at")
 
   @@map("integration_configs")
+}
+
+// Étape 4.3 : journal des connexions réussies et échouées, consultable par
+// l'admin (GET /admin/login-events). Une ligne par tentative sur
+// POST /auth/login. L'email d'un compte inconnu est masqué (j***@domaine) :
+// une faute de frappe peut y mettre un mot de passe. Purgé après
+// LOGIN_EVENTS_RETENTION_DAYS jours (90 par défaut).
+model LoginEvent {
+  id        String           @id @default(uuid())
+  userId    String?          @map("user_id")
+  user      User?            @relation(fields: [userId], references: [id], onDelete: SetNull)
+  email     String
+  success   Boolean
+  reason    LoginEventReason
+  ipAddress String?          @map("ip_address")
+  userAgent String?          @map("user_agent")
+  createdAt DateTime         @default(now()) @map("created_at")
+
+  @@index([createdAt])
+  @@index([success, createdAt])
+  @@index([userId, createdAt])
+  @@map("login_events")
+}
+
+enum LoginEventReason {
+  SUCCESS
+  UNKNOWN_EMAIL
+  WRONG_PASSWORD
+  ACCOUNT_DISABLED
+  NO_PASSWORD
+  DEMO_LOGIN_BLOCKED
 }

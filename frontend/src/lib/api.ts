@@ -1197,6 +1197,56 @@ export function getAuditLogs(token: string, filter: AuditLogFilter = {}): Promis
   return apiFetch<AuditLogEntry[]>(`/audit-logs${query ? `?${query}` : ""}`, token);
 }
 
+// Étape 4.3 : journal des connexions (GET /admin/login-events, admin).
+export type LoginEventReason =
+  | "SUCCESS"
+  | "UNKNOWN_EMAIL"
+  | "WRONG_PASSWORD"
+  | "ACCOUNT_DISABLED"
+  | "NO_PASSWORD"
+  | "DEMO_LOGIN_BLOCKED";
+
+export interface LoginEventEntry {
+  id: string;
+  userId: string | null;
+  email: string;
+  success: boolean;
+  reason: LoginEventReason;
+  ipAddress: string | null;
+  userAgent: string | null;
+  createdAt: string;
+  user: { displayName: string; role: string } | null;
+}
+
+export interface LoginEventsSummary {
+  windowHours: number;
+  successes: number;
+  failures: number;
+  threshold: number;
+  suspiciousEmails: { email: string; failures: number }[];
+  suspiciousIps: { ipAddress: string | null; failures: number }[];
+}
+
+export interface LoginEventsFilter {
+  result?: "success" | "failure";
+  email?: string;
+  from?: string;
+  to?: string;
+}
+
+export function getLoginEvents(
+  token: string,
+  filter: LoginEventsFilter = {},
+): Promise<{ entries: LoginEventEntry[]; summary: LoginEventsSummary }> {
+  const params = new URLSearchParams();
+  if (filter.result) params.set("result", filter.result);
+  if (filter.email) params.set("email", filter.email);
+  if (filter.from) params.set("from", filter.from);
+  if (filter.to) params.set("to", filter.to);
+  const query = params.toString();
+  return apiFetch(`/admin/login-events${query ? `?${query}` : ""}`, token);
+}
+
 // docs/06-cas-utilisation.md UC-014/UC-022, docs/09-architecture-agents-ia.md
 // §3.5, docs/11-documentation-api.md §8 — module Automation.
 export type ScriptLanguage = "POWERSHELL" | "CMD" | "BASH" | "PYTHON";

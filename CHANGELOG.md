@@ -2,6 +2,23 @@
 
 Les changements notables d'AI Help Desk sont listés ici, du plus récent au plus ancien.
 
+## [Non publié] — Étape 4.3 : journal des connexions (12 décembre 2026)
+
+### Ajouté
+- **Admin** : nouvelle page **Connexions** (menu Administration). Elle liste chaque tentative de connexion, réussie ou non, avec la date, le compte, la raison d'un échec (compte inconnu, mot de passe incorrect, compte désactivé…), l'adresse IP et le navigateur. Filtres par résultat, par email et par dates.
+- **Admin** : résumé des 24 dernières heures (réussites, échecs) et alerte « À surveiller » quand un compte ou une adresse IP cumule 5 échecs ou plus, avec un lien pour afficher ces échecs.
+- **API** : `GET /admin/login-events` (admin seulement).
+
+### Sécurité et vie privée
+- La personne qui se connecte reçoit toujours le même message « Identifiants invalides ». La raison précise n'est visible que de l'admin, pour ne pas aider à deviner quels comptes existent.
+- L'email d'un compte inconnu est masqué dans le journal (`j***@domaine.com`) : une faute de frappe, comme un mot de passe tapé dans le champ email, n'y apparaît jamais en clair.
+- Les entrées sont purgées après 90 jours (`LOGIN_EVENTS_RETENTION_DAYS`), car les adresses IP sont des données personnelles.
+- La page et la route sont refusées au compte de démonstration en lecture seule.
+- L'écriture du journal ne bloque jamais une connexion : si elle échoue, la connexion se fait quand même et l'erreur est notée dans les journaux du serveur.
+
+### Base de données
+- Migration `20261212210000_login_events` : nouvelle table `login_events` et type `LoginEventReason`. Render l'applique au déploiement, sans action manuelle.
+
 ## [Non publié] — Un espace par rôle (11 décembre 2026)
 
 ### Ajouté
