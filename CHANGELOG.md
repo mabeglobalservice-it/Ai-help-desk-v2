@@ -2,6 +2,22 @@
 
 Les changements notables d'AI Help Desk sont listés ici, du plus récent au plus ancien.
 
+## [Non publié] — Étape 4.2 : quota d'IA par utilisateur (12 décembre 2026)
+
+### Ajouté
+- **Admin** : nouveau réglage **Quota d'IA par utilisateur (24 h)** dans Configuration. Il fixe le nombre maximal de demandes à l'assistant IA par personne sur 24 heures glissantes (30 par défaut, 0 = illimité, 1000 au plus). Chaque changement est inscrit au journal d'audit, avec l'ancienne et la nouvelle valeur.
+- **Tous** : quand la limite est atteinte, l'assistant répond par un message clair qui dit la limite, dans combien de temps une demande se libère et que l'on peut remplir le formulaire soi-même en attendant. Le formulaire de nouvelle demande reste utilisable.
+- **API** : `GET /ai/quota/me` donne à la personne connectée sa limite, ses demandes utilisées, celles qui restent et, si elle est bloquée, l'heure où une demande se libère.
+
+### Comment ça compte
+- Seules les réponses réellement facturées par le fournisseur d'IA comptent. Le mode dégradé (sans clé API, agent désactivé ou appel en échec) ne coûte rien et ne consomme donc pas le quota.
+- Le quota s'applique au diagnostic d'une nouvelle demande, à la conversation de diagnostic et à l'assistance technicien. La vérification se fait avant toute écriture en base : un refus ne laisse aucune conversation vide.
+- La résolution automatique, lancée par le système et non par une personne, reste hors quota.
+- Le plafond commun du compte de démonstration (`READ_ONLY_AI_DAILY_LIMIT`) reste en place en plus de ce quota.
+
+### Base de données
+- Migration `20261212190000_ai_quota_per_user` : nouvelle colonne `system_settings.ai_daily_quota_per_user` (30 par défaut) et index sur `ai_messages.created_at` pour compter vite les appels récents. Render l'applique au déploiement, sans action manuelle.
+
 ## [Non publié] — Un espace par rôle (11 décembre 2026)
 
 ### Ajouté
