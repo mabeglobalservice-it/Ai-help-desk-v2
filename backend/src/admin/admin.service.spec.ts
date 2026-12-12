@@ -62,19 +62,30 @@ describe('AdminService', () => {
         id: 'singleton',
         organizationName: 'AI Help Desk',
         maxClarifyingTurns: 3,
+        aiDailyQuotaPerUser: 30,
       });
       prisma.systemSettings.update.mockResolvedValue({
         id: 'singleton',
         organizationName: 'Acme Corp',
         maxClarifyingTurns: 5,
+        aiDailyQuotaPerUser: 10,
       });
 
       const result = await service.updateSettings(
-        { organizationName: 'Acme Corp', maxClarifyingTurns: 5 },
+        {
+          organizationName: 'Acme Corp',
+          maxClarifyingTurns: 5,
+          aiDailyQuotaPerUser: 10,
+        },
         'admin-1',
       );
 
       expect(result.organizationName).toBe('Acme Corp');
+      expect(prisma.systemSettings.update).toHaveBeenCalledWith(
+        expect.objectContaining({
+          data: expect.objectContaining({ aiDailyQuotaPerUser: 10 }),
+        }),
+      );
       expect(auditLogService.record).toHaveBeenCalledWith(
         expect.objectContaining({
           actorId: 'admin-1',
@@ -83,8 +94,13 @@ describe('AdminService', () => {
           beforeState: {
             organizationName: 'AI Help Desk',
             maxClarifyingTurns: 3,
+            aiDailyQuotaPerUser: 30,
           },
-          afterState: { organizationName: 'Acme Corp', maxClarifyingTurns: 5 },
+          afterState: {
+            organizationName: 'Acme Corp',
+            maxClarifyingTurns: 5,
+            aiDailyQuotaPerUser: 10,
+          },
         }),
       );
     });

@@ -702,6 +702,7 @@ model AiMessage {
 
   feedback AiFeedback[]
 
+  @@index([createdAt])
   @@map("ai_messages")
 }
 
@@ -879,6 +880,9 @@ model SystemSettings {
   // clarification avant que l'Agent Help Desk ne soit forcé de diagnostiquer
   // (AiService.converseDiagnostic) — était une constante en dur.
   maxClarifyingTurns Int      @default(3) @map("max_clarifying_turns")
+  // Quota d'IA par utilisateur : nombre maximal d'appels réels au fournisseur
+  // IA (réponses facturées) sur 24 heures glissantes. 0 = illimité.
+  aiDailyQuotaPerUser Int     @default(30) @map("ai_daily_quota_per_user")
   updatedAt          DateTime @updatedAt @map("updated_at")
 
   @@map("system_settings")
