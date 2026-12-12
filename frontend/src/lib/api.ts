@@ -1443,6 +1443,8 @@ export interface SystemSettings {
   id: string;
   organizationName: string;
   maxClarifyingTurns: number;
+  // Quota d'IA par utilisateur sur 24 heures glissantes (0 = illimité).
+  aiDailyQuotaPerUser: number;
   updatedAt: string;
 }
 
@@ -1452,7 +1454,11 @@ export function getSystemSettings(token: string): Promise<SystemSettings> {
 
 export function updateSystemSettings(
   token: string,
-  input: { organizationName?: string; maxClarifyingTurns?: number },
+  input: {
+    organizationName?: string;
+    maxClarifyingTurns?: number;
+    aiDailyQuotaPerUser?: number;
+  },
 ): Promise<SystemSettings> {
   return apiFetch<SystemSettings>("/admin/settings", token, {
     method: "PATCH",

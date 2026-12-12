@@ -39,6 +39,7 @@ export default function AdminSettingsPage() {
 
   const [organizationName, setOrganizationName] = useState("");
   const [maxClarifyingTurns, setMaxClarifyingTurns] = useState("");
+  const [aiDailyQuota, setAiDailyQuota] = useState("");
   const [settingsError, setSettingsError] = useState<string | null>(null);
   const [isSavingSettings, setIsSavingSettings] = useState(false);
   const [settingsSaved, setSettingsSaved] = useState(false);
@@ -55,6 +56,7 @@ export default function AdminSettingsPage() {
           setSettings(settingsData);
           setOrganizationName(settingsData.organizationName);
           setMaxClarifyingTurns(String(settingsData.maxClarifyingTurns));
+          setAiDailyQuota(String(settingsData.aiDailyQuotaPerUser));
           setIntegrations(integrationsData);
           setLoadError(null);
         })
@@ -89,13 +91,21 @@ export default function AdminSettingsPage() {
       return;
     }
     const turns = Number(maxClarifyingTurns);
+    const quota = Number(aiDailyQuota);
     setSettingsError(null);
     setSettingsSaved(false);
+    if (!Number.isInteger(quota) || quota < 0 || quota > 1000) {
+      setSettingsError(
+        "Le quota d'IA doit être un nombre entier entre 0 et 1000 (0 = illimité).",
+      );
+      return;
+    }
     setIsSavingSettings(true);
     try {
       const updated = await updateSystemSettings(token, {
         organizationName: organizationName.trim(),
         maxClarifyingTurns: turns,
+        aiDailyQuotaPerUser: quota,
       });
       setSettings(updated);
       setSettingsSaved(true);
@@ -194,6 +204,28 @@ export default function AdminSettingsPage() {
                     <p className="text-xs text-muted-foreground">
                       Nombre de questions posées avant qu&apos;un diagnostic ne soit
                       forcé, quelle que soit la confiance.
+                    </p>
+                  </div>
+                  <div className="space-y-2">
+                    <Label htmlFor="ai-daily-quota">
+                      Quota d&apos;IA par utilisateur (24 h)
+                    </Label>
+                    <Input
+                      id="ai-daily-quota"
+                      type="number"
+                      inputMode="numeric"
+                      min={0}
+                      max={1000}
+                      step={1}
+                      value={aiDailyQuota}
+                      onChange={(e) => setAiDailyQuota(e.target.value)}
+                      aria-describedby="ai-daily-quota-help"
+                      className="max-w-32"
+                    />
+                    <p id="ai-daily-quota-help" className="text-xs text-muted-foreground">
+                      Nombre maximal de demandes à l&apos;assistant IA par personne sur
+                      24 heures glissantes. Au-delà, la personne voit un message clair
+                      et peut remplir le formulaire elle-même. 0 = illimité.
                     </p>
                   </div>
                   {settingsError ? (

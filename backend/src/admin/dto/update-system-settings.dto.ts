@@ -29,4 +29,16 @@ export class UpdateSystemSettingsDto {
   @Min(1)
   @Max(10)
   maxClarifyingTurns?: number;
+
+  @ApiPropertyOptional({
+    minimum: 0,
+    maximum: 1000,
+    description:
+      "Quota d'IA par utilisateur : nombre maximal de demandes IA facturées sur 24 heures glissantes (0 = illimité)",
+  })
+  @IsOptional()
+  @IsInt()
+  @Min(0)
+  @Max(1000)
+  aiDailyQuotaPerUser?: number;
 }

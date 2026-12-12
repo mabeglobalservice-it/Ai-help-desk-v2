@@ -1,4 +1,8 @@
-import { BadRequestException, NotFoundException } from '@nestjs/common';
+import {
+  BadRequestException,
+  HttpException,
+  NotFoundException,
+} from '@nestjs/common';
 import { Test, TestingModule } from '@nestjs/testing';
 import { AiService } from './ai.service';
 import { PrismaService } from '../prisma/prisma.service';
@@ -31,7 +35,7 @@ describe('AiService', () => {
     aiAgent: { findUnique: jest.Mock };
     aiProviderConfig: { findUnique: jest.Mock };
     aiConversation: { create: jest.Mock; findUnique: jest.Mock };
-    aiMessage: { create: jest.Mock };
+    aiMessage: { create: jest.Mock; count: jest.Mock; findMany: jest.Mock };
     systemSettings: { findUnique: jest.Mock };
   };
   let realtimeGateway: { emitToUser: jest.Mock };
@@ -70,7 +74,12 @@ describe('AiService', () => {
         create: jest.fn().mockResolvedValue({ id: 'conv-1', messages: [] }),
         findUnique: jest.fn(),
       },
-      aiMessage: { create: jest.fn().mockResolvedValue({ id: 'msg-1' }) },
+      aiMessage: {
+        create: jest.fn().mockResolvedValue({ id: 'msg-1' }),
+        // Étape 4.2 : aucun appel IA facturé récent par défaut (quota libre).
+        count: jest.fn().mockResolvedValue(0),
+        findMany: jest.fn().mockResolvedValue([]),
+      },
       // docs/11-documentation-api.md §12: absent by default (no seeded
       // row) falls back to DEFAULT_MAX_CLARIFYING_TURNS.
       systemSettings: { findUnique: jest.fn().mockResolvedValue(null) },
@@ -1149,6 +1158,168 @@ describe('AiService', () => {
         expect(result.degraded).toBe(true);
         expect(result.suggestedScript).toBeNull();
       });
+    });
+  });
+
+  // Étape 4.2 : quota d'IA par utilisateur sur 24 heures glissantes.
+  describe('AI quota per user', () => {
+    const categories = [{ id: 'cat-materiel', name: 'Matériel' }];
+    const priorities = [{ id: 'prio-faible', name: 'Faible', level: 1 }];
+
+    beforeEach(() => {
+      prisma.ticketCategory.findMany.mockResolvedValue(categories);
+      prisma.priority.findMany.mockResolvedValue(priorities);
+    });
+
+    it('counts only billed AI replies from the last 24 hours for this user', async () => {
+      prisma.aiMessage.count.mockResolvedValue(4);
+
+      const status = await service.getQuotaStatus('user-1');
+
+      expect(status).toEqual({
+        limit: 30,
+        used: 4,
+        remaining: 26,
+        resetsAt: null,
+      });
+      const where = prisma.aiMessage.count.mock.calls[0][0].where;
+      expect(where.role).toBe('AGENT');
+      expect(where.tokenCost).toEqual({ not: null });
+      expect(where.conversation).toEqual({ userId: 'user-1' });
+      const since = (where.createdAt as { gte: Date }).gte.getTime();
+      expect(Math.abs(Date.now() - 24 * 60 * 60 * 1000 - since)).toBeLessThan(
+        5_000,
+      );
+    });
+
+    it('uses the limit set by the admin and treats 0 as unlimited', async () => {
+      prisma.systemSettings.findUnique.mockResolvedValue({
+        aiDailyQuotaPerUser: 0,
+      });
+      prisma.aiMessage.count.mockResolvedValue(500);
+
+      const status = await service.getQuotaStatus('user-1');
+
+      expect(status).toEqual({
+        limit: 0,
+        used: 500,
+        remaining: null,
+        resetsAt: null,
+      });
+    });
+
+    it('says when a request frees up once the limit is reached', async () => {
+      prisma.systemSettings.findUnique.mockResolvedValue({
+        aiDailyQuotaPerUser: 2,
+      });
+      prisma.aiMessage.count.mockResolvedValue(3);
+      const oldest = new Date(Date.now() - 22 * 60 * 60 * 1000);
+      prisma.aiMessage.findMany.mockResolvedValue([{ createdAt: oldest }]);
+
+      const status = await service.getQuotaStatus('user-1');
+
+      expect(status.remaining).toBe(0);
+      expect(status.resetsAt).toBe(
+        new Date(oldest.getTime() + 24 * 60 * 60 * 1000).toISOString(),
+      );
+      // used - limit = 1 : on saute le plus ancien, c'est le 2e qui compte.
+      expect(prisma.aiMessage.findMany).toHaveBeenCalledWith(
+        expect.objectContaining({
+          skip: 1,
+          take: 1,
+          orderBy: { createdAt: 'asc' },
+        }),
+      );
+    });
+
+    describe('with the AI provider available (mocked)', () => {
+      beforeEach(async () => {
+        process.env.ANTHROPIC_API_KEY = 'sk-ant-fake-key-for-test';
+        service = await buildService();
+        prisma.systemSettings.findUnique.mockResolvedValue({
+          aiDailyQuotaPerUser: 2,
+        });
+        prisma.aiMessage.count.mockResolvedValue(2);
+        prisma.aiMessage.findMany.mockResolvedValue([
+          { createdAt: new Date(Date.now() - 21 * 60 * 60 * 1000) },
+        ]);
+      });
+
+      it('refuses a new diagnosis with a clear 429 message, before writing anything', async () => {
+        const error = await service
+          .diagnoseTicket("L'imprimante ne s'allume plus", 'user-1')
+          .catch((e: unknown) => e);
+
+        expect(error).toBeInstanceOf(HttpException);
+        const http = error as HttpException;
+        expect(http.getStatus()).toBe(429);
+        const body = http.getResponse() as {
+          error: string;
+          message: string;
+        };
+        expect(body.error).toBe('AI_QUOTA_EXCEEDED');
+        expect(body.message).toContain('limite de 2 demandes');
+        expect(body.message).toContain('environ 3 h');
+        expect(body.message).toContain('remplir le formulaire vous-même');
+        expect(prisma.aiConversation.create).not.toHaveBeenCalled();
+        expect(prisma.aiMessage.create).not.toHaveBeenCalled();
+      });
+
+      it('refuses a new diagnostic conversation turn once the limit is reached', async () => {
+        await expect(
+          service.converseDiagnostic(null, 'user-1', 'Mon écran reste noir'),
+        ).rejects.toBeInstanceOf(HttpException);
+        expect(prisma.aiConversation.create).not.toHaveBeenCalled();
+        expect(prisma.aiMessage.create).not.toHaveBeenCalled();
+      });
+
+      it('refuses technician assistance once the limit is reached', async () => {
+        await expect(
+          service.assistTechnician('tech-1', 'Comment relancer le spouleur ?', {
+            ticketTitle: 'Imprimante bloquée',
+            ticketSummary: 'La file ne se vide plus',
+            categoryName: 'Matériel',
+            ciHistory: null,
+            knowledgeExcerpts: [],
+            knowledgeLowConfidence: false,
+          }),
+        ).rejects.toBeInstanceOf(HttpException);
+        expect(prisma.aiConversation.create).not.toHaveBeenCalled();
+      });
+
+      it('lets the request through while the user is under the limit', async () => {
+        prisma.aiMessage.count.mockResolvedValue(1);
+        queueAnthropicResponse(
+          toolUseResponse('suggest_ticket_details', {
+            title: 'Imprimante éteinte',
+            categoryId: 'cat-materiel',
+            priorityId: 'prio-faible',
+          }),
+        );
+
+        const result = await service.diagnoseTicket(
+          "L'imprimante ne s'allume plus",
+          'user-1',
+        );
+
+        expect(result.degraded).toBe(false);
+        expect(prisma.aiConversation.create).toHaveBeenCalled();
+      });
+    });
+
+    it('does not apply the quota in degraded mode (no API key, nothing billed)', async () => {
+      prisma.systemSettings.findUnique.mockResolvedValue({
+        aiDailyQuotaPerUser: 1,
+      });
+      prisma.aiMessage.count.mockResolvedValue(50);
+
+      const result = await service.diagnoseTicket(
+        "L'imprimante ne s'allume plus",
+        'user-1',
+      );
+
+      expect(result.degraded).toBe(true);
+      expect(prisma.aiMessage.count).not.toHaveBeenCalled();
     });
   });
 });
