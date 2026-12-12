@@ -26,6 +26,7 @@ import { AppHeader } from "@/components/app-header";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
+import { PasswordInput } from "@/components/password-input";
 import { Label } from "@/components/ui/label";
 import { Badge } from "@/components/ui/badge";
 import {
@@ -397,9 +398,9 @@ export default function AdminUsersPage() {
                 </div>
                 <div className="space-y-2">
                   <Label htmlFor="new-user-password">Mot de passe</Label>
-                  <Input
+                  <PasswordInput
                     id="new-user-password"
-                    type="password"
+                    autoComplete="new-password"
                     required
                     minLength={8}
                     value={password}
@@ -496,10 +497,9 @@ export default function AdminUsersPage() {
                 <form onSubmit={handleResetPassword} className="grid gap-4 sm:max-w-md">
                   <div className="grid gap-2">
                     <Label htmlFor="reset-user-password">Nouveau mot de passe</Label>
-                    <Input
+                    <PasswordInput
                       id="reset-user-password"
                       ref={resetInputRef}
-                      type="password"
                       autoComplete="new-password"
                       minLength={8}
                       maxLength={72}
@@ -511,9 +511,8 @@ export default function AdminUsersPage() {
                   </div>
                   <div className="grid gap-2">
                     <Label htmlFor="reset-user-password-confirm">Confirmer le mot de passe</Label>
-                    <Input
+                    <PasswordInput
                       id="reset-user-password-confirm"
-                      type="password"
                       autoComplete="new-password"
                       minLength={8}
                       maxLength={72}

@@ -6,6 +6,12 @@ import * as bcrypt from 'bcrypt';
 import { randomBytes, createHash } from 'crypto';
 import { PrismaService } from '../prisma/prisma.service';
 import { isDemoStaffLoginBlocked } from './demo-accounts';
+import {
+  LoginContext,
+  LoginEventsService,
+  maskEmail,
+} from './login-events.service';
+import { LoginEventReason } from '../../generated/prisma/client';
 
 const REFRESH_TOKEN_BYTES = 64;
 
@@ -17,6 +23,7 @@ export class AuthService {
     private readonly prisma: PrismaService,
     private readonly jwtService: JwtService,
     private readonly configService: ConfigService,
+    private readonly loginEvents: LoginEventsService,
   ) {}
 
   private hashToken(token: string): string {
@@ -69,24 +76,42 @@ export class AuthService {
     return { accessToken, refreshToken };
   }
 
-  async login(email: string, password: string) {
+  // Étape 4.3 : chaque tentative est inscrite au journal des connexions
+  // avec sa raison précise. La personne qui se connecte, elle, reçoit
+  // toujours le même message « Identifiants invalides » : la raison exacte
+  // n'est visible que de l'admin, pour ne pas aider à deviner des comptes.
+  async login(email: string, password: string, context: LoginContext = {}) {
     const user = await this.prisma.user.findUnique({ where: { email } });
 
-    if (
-      !user ||
-      !user.passwordHash ||
-      !user.isActive ||
-      isDemoStaffLoginBlocked(user)
-    ) {
+    const refuse = async (reason: LoginEventReason): Promise<never> => {
+      await this.loginEvents.record({
+        email: user ? user.email : maskEmail(email),
+        userId: user?.id ?? null,
+        success: false,
+        reason,
+        ...context,
+      });
       throw new UnauthorizedException('Identifiants invalides');
+    };
+
+    if (!user) return refuse(LoginEventReason.UNKNOWN_EMAIL);
+    if (!user.isActive) return refuse(LoginEventReason.ACCOUNT_DISABLED);
+    if (isDemoStaffLoginBlocked(user)) {
+      return refuse(LoginEventReason.DEMO_LOGIN_BLOCKED);
     }
+    if (!user.passwordHash) return refuse(LoginEventReason.NO_PASSWORD);
 
     const passwordMatches = await bcrypt.compare(password, user.passwordHash);
-    if (!passwordMatches) {
-      throw new UnauthorizedException('Identifiants invalides');
-    }
+    if (!passwordMatches) return refuse(LoginEventReason.WRONG_PASSWORD);
 
     const tokens = await this.issueTokenPair(user);
+    await this.loginEvents.record({
+      email: user.email,
+      userId: user.id,
+      success: true,
+      reason: LoginEventReason.SUCCESS,
+      ...context,
+    });
 
     return {
       ...tokens,

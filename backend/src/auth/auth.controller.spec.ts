@@ -16,6 +16,7 @@ describe('AuthController — attributs du cookie refreshToken', () => {
   let controller: AuthController;
   let authService: { login: jest.Mock };
   let res: { cookie: jest.Mock };
+  let fakeReq: { ip: string; headers: Record<string, string> };
   const originalNodeEnv = process.env.NODE_ENV;
 
   beforeEach(async () => {
@@ -27,6 +28,7 @@ describe('AuthController — attributs du cookie refreshToken', () => {
       }),
     };
     res = { cookie: jest.fn() };
+    fakeReq = { ip: '203.0.113.7', headers: { 'user-agent': 'Jest' } };
 
     const module: TestingModule = await Test.createTestingModule({
       controllers: [AuthController],
@@ -50,7 +52,11 @@ describe('AuthController — attributs du cookie refreshToken', () => {
   it('uses SameSite=lax and Secure=false in development (same-site localhost)', async () => {
     process.env.NODE_ENV = 'development';
 
-    await controller.login({ email: 'a@test.com', password: 'x' }, res as any);
+    await controller.login(
+      { email: 'a@test.com', password: 'x' },
+      fakeReq as any,
+      res as any,
+    );
 
     expect(res.cookie).toHaveBeenCalledWith(
       'refreshToken',
@@ -62,12 +68,29 @@ describe('AuthController — attributs du cookie refreshToken', () => {
   it('uses SameSite=none and Secure=true in production (cross-site *.onrender.com)', async () => {
     process.env.NODE_ENV = 'production';
 
-    await controller.login({ email: 'a@test.com', password: 'x' }, res as any);
+    await controller.login(
+      { email: 'a@test.com', password: 'x' },
+      fakeReq as any,
+      res as any,
+    );
 
     expect(res.cookie).toHaveBeenCalledWith(
       'refreshToken',
       'refresh-token',
       expect.objectContaining({ sameSite: 'none', secure: true }),
     );
+  });
+
+  it("passes the caller's IP address and browser to the login journal", async () => {
+    await controller.login(
+      { email: 'a@test.com', password: 'x' },
+      fakeReq as any,
+      res as any,
+    );
+
+    expect(authService.login).toHaveBeenCalledWith('a@test.com', 'x', {
+      ipAddress: '203.0.113.7',
+      userAgent: 'Jest',
+    });
   });
 });

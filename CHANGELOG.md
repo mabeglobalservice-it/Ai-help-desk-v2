@@ -17,6 +17,49 @@ Les changements notables d'AI Help Desk sont listés ici, du plus récent au plu
 - Les montées de version majeures (NestJS 12, SDK Anthropic 1.x, TypeScript 7, ESLint 10, Prisma 8 encore en préversion) changent des API : chacune mérite sa propre étape avec ses tests.
 - Une alerte « modérée » reste sur `glob`, utilisé seulement par les outils de test et de compilation (Jest, Nest CLI). Elle ne touche pas l'application en production ; la corriger demande NestJS CLI 12.
 
+## [Non publié] — Étape 4.3 : journal des connexions (12 décembre 2026)
+
+### Ajouté
+- **Admin** : nouvelle page **Connexions** (menu Administration). Elle liste chaque tentative de connexion, réussie ou non, avec la date, le compte, la raison d'un échec (compte inconnu, mot de passe incorrect, compte désactivé…), l'adresse IP et le navigateur. Filtres par résultat, par email et par dates.
+- **Admin** : résumé des 24 dernières heures (réussites, échecs) et alerte « À surveiller » quand un compte ou une adresse IP cumule 5 échecs ou plus, avec un lien pour afficher ces échecs.
+- **API** : `GET /admin/login-events` (admin seulement).
+
+### Sécurité et vie privée
+- La personne qui se connecte reçoit toujours le même message « Identifiants invalides ». La raison précise n'est visible que de l'admin, pour ne pas aider à deviner quels comptes existent.
+- L'email d'un compte inconnu est masqué dans le journal (`j***@domaine.com`) : une faute de frappe, comme un mot de passe tapé dans le champ email, n'y apparaît jamais en clair.
+- Les entrées sont purgées après 90 jours (`LOGIN_EVENTS_RETENTION_DAYS`), car les adresses IP sont des données personnelles.
+- La page et la route sont refusées au compte de démonstration en lecture seule.
+- L'écriture du journal ne bloque jamais une connexion : si elle échoue, la connexion se fait quand même et l'erreur est notée dans les journaux du serveur.
+
+### Base de données
+- Migration `20261212210000_login_events` : nouvelle table `login_events` et type `LoginEventReason`. Render l'applique au déploiement, sans action manuelle.
+
+## [Non publié] — Étape 4.2 : quota d'IA par utilisateur (12 décembre 2026)
+
+### Ajouté
+- **Admin** : nouveau réglage **Quota d'IA par utilisateur (24 h)** dans Configuration. Il fixe le nombre maximal de demandes à l'assistant IA par personne sur 24 heures glissantes (30 par défaut, 0 = illimité, 1000 au plus). Chaque changement est inscrit au journal d'audit, avec l'ancienne et la nouvelle valeur.
+- **Tous** : quand la limite est atteinte, l'assistant répond par un message clair qui dit la limite, dans combien de temps une demande se libère et que l'on peut remplir le formulaire soi-même en attendant. Le formulaire de nouvelle demande reste utilisable.
+- **API** : `GET /ai/quota/me` donne à la personne connectée sa limite, ses demandes utilisées, celles qui restent et, si elle est bloquée, l'heure où une demande se libère.
+
+### Comment ça compte
+- Seules les réponses réellement facturées par le fournisseur d'IA comptent. Le mode dégradé (sans clé API, agent désactivé ou appel en échec) ne coûte rien et ne consomme donc pas le quota.
+- Le quota s'applique au diagnostic d'une nouvelle demande, à la conversation de diagnostic et à l'assistance technicien. La vérification se fait avant toute écriture en base : un refus ne laisse aucune conversation vide.
+- La résolution automatique, lancée par le système et non par une personne, reste hors quota.
+- Le plafond commun du compte de démonstration (`READ_ONLY_AI_DAILY_LIMIT`) reste en place en plus de ce quota.
+
+### Base de données
+- Migration `20261212190000_ai_quota_per_user` : nouvelle colonne `system_settings.ai_daily_quota_per_user` (30 par défaut) et index sur `ai_messages.created_at` pour compter vite les appels récents. Render l'applique au déploiement, sans action manuelle.
+
+## [Non publié] — Étape 4.1 : afficher le mot de passe (12 décembre 2026)
+
+### Ajouté
+- **Tous** : un bouton en forme d'œil dans le champ mot de passe de la page de connexion, pour afficher ou masquer ce qu'on vient de taper et repérer une faute de frappe avant d'envoyer.
+- **Admin** : le même bouton sur les champs mot de passe de la création d'un compte et de la réinitialisation du mot de passe d'un utilisateur.
+
+### Accessibilité
+- Le bouton se joint au clavier (Tab, puis Entrée ou Espace), ne soumet pas le formulaire et annonce son état aux lecteurs d'écran (« Afficher le mot de passe » / « Masquer le mot de passe », `aria-pressed`).
+- Le mot de passe est masqué par défaut et redevient masqué quand le champ est désactivé.
+
 ## [Non publié] — Un espace par rôle (11 décembre 2026)
 
 ### Ajouté

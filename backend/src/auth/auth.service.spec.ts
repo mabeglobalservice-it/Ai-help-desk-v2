@@ -4,6 +4,7 @@ import { JwtService } from '@nestjs/jwt';
 import { ConfigService } from '@nestjs/config';
 import * as bcrypt from 'bcrypt';
 import { AuthService } from './auth.service';
+import { LoginEventsService } from './login-events.service';
 import { PrismaService } from '../prisma/prisma.service';
 import { Role } from '../../generated/prisma/client';
 
@@ -22,6 +23,7 @@ describe('AuthService', () => {
     };
   };
   let jwtService: { signAsync: jest.Mock };
+  let loginEvents: { record: jest.Mock };
 
   const activeUser = {
     id: 'user-1',
@@ -44,12 +46,14 @@ describe('AuthService', () => {
       },
     };
     jwtService = { signAsync: jest.fn().mockResolvedValue('signed.jwt.token') };
+    loginEvents = { record: jest.fn().mockResolvedValue(undefined) };
 
     const module: TestingModule = await Test.createTestingModule({
       providers: [
         AuthService,
         { provide: PrismaService, useValue: prisma },
         { provide: JwtService, useValue: jwtService },
+        { provide: LoginEventsService, useValue: loginEvents },
         {
           provide: ConfigService,
           useValue: { get: jest.fn().mockReturnValue('30') },
@@ -123,6 +127,69 @@ describe('AuthService', () => {
         }),
       );
     });
+  });
+
+  // Étape 4.3 : journal des connexions.
+  describe('login — journal des connexions', () => {
+    const context = { ipAddress: '203.0.113.7', userAgent: 'Jest' };
+
+    it('inscrit une connexion réussie avec le compte, l’IP et le navigateur', async () => {
+      prisma.user.findUnique.mockResolvedValue(activeUser);
+
+      await service.login(activeUser.email, 'correct', context);
+
+      expect(loginEvents.record).toHaveBeenCalledWith({
+        email: activeUser.email,
+        userId: activeUser.id,
+        success: true,
+        reason: 'SUCCESS',
+        ...context,
+      });
+    });
+
+    it('masque l’email tapé quand le compte est inconnu', async () => {
+      prisma.user.findUnique.mockResolvedValue(null);
+
+      await expect(
+        service.login('Nobody@Test.com', 'whatever', context),
+      ).rejects.toThrow('Identifiants invalides');
+
+      expect(loginEvents.record).toHaveBeenCalledWith({
+        email: 'n***@test.com',
+        userId: null,
+        success: false,
+        reason: 'UNKNOWN_EMAIL',
+        ...context,
+      });
+    });
+
+    it.each([
+      ['WRONG_PASSWORD', {}, false],
+      ['ACCOUNT_DISABLED', { isActive: false }, true],
+      ['NO_PASSWORD', { passwordHash: null }, true],
+    ])(
+      'inscrit la raison %s sans la révéler à la personne',
+      async (reason, override, passwordOk) => {
+        prisma.user.findUnique.mockResolvedValue({
+          ...activeUser,
+          ...override,
+        });
+        (bcrypt.compare as jest.Mock).mockResolvedValue(passwordOk);
+
+        await expect(
+          service.login(activeUser.email, 'x', context),
+        ).rejects.toThrow('Identifiants invalides');
+
+        expect(loginEvents.record).toHaveBeenCalledWith(
+          expect.objectContaining({
+            userId: activeUser.id,
+            success: false,
+            reason,
+          }),
+        );
+        expect(prisma.refreshToken.create).not.toHaveBeenCalled();
+      },
+    );
   });
 
   describe('login — comptes de démonstration', () => {
