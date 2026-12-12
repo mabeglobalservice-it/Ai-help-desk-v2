@@ -33,7 +33,7 @@ Projet portfolio conçu et développé par Boubacar Bella Diallo (Mabe), technic
 | **Employé** | Décrire son problème à l'assistant IA depuis « Signaler un problème », créer un ticket prérempli par l'IA, suivre ses demandes étape par étape dans « Mon espace », les rechercher, évaluer une résolution, consulter la base de connaissances |
 | **Technicien** | Organiser sa journée dans « Mon espace » (à traiter, délais en danger, résolutions, satisfaction, sur ses propres tickets), traiter les tickets qui lui sont assignés (recherche, vues « À traiter » et « Délai en danger », tri par échéance), changer leur statut, fermer un ticket avec une note de résolution obligatoire, interroger l'assistant technicien |
 | **Superviseur** | Arriver sur le tableau de bord, repérer en un clic les tickets non assignés, en retard ou escaladés, suivre le tableau de bord (SLA, charge par technicien, tickets en retard), approuver ou refuser les actions sensibles proposées par l'IA |
-| **Administrateur** | Gérer les utilisateurs, les équipes et leurs spécialités, l'inventaire, les licences, les scripts, les agents IA, le journal d'audit et la configuration |
+| **Administrateur** | Gérer les utilisateurs, les équipes et leurs spécialités, l'inventaire, les licences, les scripts, les agents IA, le journal d'audit et la configuration (dont le quota d'IA par utilisateur), suivre le journal des connexions et ses alertes |
 
 ## Points forts
 
@@ -41,7 +41,19 @@ Projet portfolio conçu et développé par Boubacar Bella Diallo (Mabe), technic
 - **Assignation automatique** : la catégorie du ticket désigne l'équipe, puis le technicien est choisi selon ses spécialités et sa charge de travail.
 - **Validation humaine obligatoire** : toute action sensible (Active Directory, Intune, scripts) passe par une approbation avant d'être exécutée.
 - **Suivi des SLA** : délais par priorité, alertes en cas de dépassement, rapports exportables en CSV et PDF.
-- **Sécurité** : contrôle d'accès par rôle (RBAC), jetons d'authentification avec rotation, limitation du nombre de requêtes, compte de démonstration en lecture seule.
+- **Sécurité** : contrôle d'accès par rôle (RBAC), jetons d'authentification avec rotation, sessions fermées dès qu'un compte change, mot de passe oublié par lien à usage unique, limitation du nombre de requêtes, journal des connexions, compte de démonstration en lecture seule.
+- **IA sous contrôle** : quota de demandes à l'assistant par utilisateur, réglable par l'administrateur, avec un message clair et le formulaire toujours utilisable quand la limite est atteinte.
+
+## Nouveautés de décembre 2026
+
+| Étape | Ce qui a changé |
+|---|---|
+| **1. Sécurité** | « Mot de passe oublié » par lien à usage unique (30 min), sessions fermées après un changement de mot de passe ou une désactivation, pièces jointes vérifiées, conteneur sans `root` |
+| **2. Plus simple pour chaque rôle** | Recherche instantanée dans les tickets (touche **/**), vues rapides selon le rôle, tri par échéance, écran « Connexion au serveur… » pendant le réveil |
+| **3. Un espace par rôle** | « Mon espace » (employé), « Ma journée » (technicien), ligne « À traiter maintenant » (superviseur, admin) |
+| **4. Vers la qualité production** | Bouton pour afficher le mot de passe, quota d'IA par utilisateur, journal des connexions avec alerte après 5 échecs, Node 22 et dépendances à jour (334 tests backend, 0 vulnérabilité connue en production), démo gardée éveillée en semaine |
+
+Le détail de chaque étape est dans le [journal des modifications](CHANGELOG.md).
 
 ## Stack
 
