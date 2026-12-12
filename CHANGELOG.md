@@ -2,6 +2,21 @@
 
 Les changements notables d'AI Help Desk sont listés ici, du plus récent au plus ancien.
 
+## [Non publié] — Étape 4.4 : Node 22 et dépendances à jour (12 décembre 2026)
+
+### Modifié
+- **Node 22 partout** : les Dockerfiles (`node:22-slim`), la CI GitHub et le champ `engines` étaient déjà sur Node 22. Ajout d'un fichier `.nvmrc` pour que le poste de développement utilise la même version, et des types `@types/node` du backend alignés sur Node 22 (ils suivaient Node 24).
+- **Dépendances à jour**, backend et frontend, sans changement de version majeure : NestJS 11.2, Prisma 7.10 (le client et l'outil en ligne de commande sont maintenant sur la même version, ils étaient décalés), Resend 6.44, Throttler 6.8, Helmet 8.3.1, Base UI 1.9, lucide-react 1.91, Recharts 3.11, ESLint et Prettier.
+- Les planchers de version de `package.json` suivent ce qui est réellement installé, pour qu'un `npm ci` sur Render reproduise exactement l'environnement testé.
+
+### Vérifié
+- `npm audit --omit=dev` : 0 vulnérabilité dans ce qui part en production, backend et frontend.
+- Backend : compilation, 334 tests et ESLint (0 erreur). Frontend : compilation, vérification des types, ESLint et build.
+
+### Pas fait volontairement
+- Les montées de version majeures (NestJS 12, SDK Anthropic 1.x, TypeScript 7, ESLint 10, Prisma 8 encore en préversion) changent des API : chacune mérite sa propre étape avec ses tests.
+- Une alerte « modérée » reste sur `glob`, utilisé seulement par les outils de test et de compilation (Jest, Nest CLI). Elle ne touche pas l'application en production ; la corriger demande NestJS CLI 12.
+
 ## [Non publié] — Un espace par rôle (11 décembre 2026)
 
 ### Ajouté
