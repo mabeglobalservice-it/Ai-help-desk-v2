@@ -6,6 +6,8 @@ import { AuditLogModule } from '../audit-log/audit-log.module';
 import { EmailModule } from '../email/email.module';
 import { AuthController } from './auth.controller';
 import { AuthService } from './auth.service';
+import { LoginEventsController } from './login-events.controller';
+import { LoginEventsService } from './login-events.service';
 import { PasswordResetService } from './password-reset.service';
 import { JwtStrategy } from './strategies/jwt.strategy';
 
@@ -27,8 +29,13 @@ import { JwtStrategy } from './strategies/jwt.strategy';
       }),
     }),
   ],
-  controllers: [AuthController],
-  providers: [AuthService, PasswordResetService, JwtStrategy],
+  controllers: [AuthController, LoginEventsController],
+  providers: [
+    AuthService,
+    LoginEventsService,
+    PasswordResetService,
+    JwtStrategy,
+  ],
   exports: [AuthService],
 })
 export class AuthModule {}

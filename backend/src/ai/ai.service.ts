@@ -1,5 +1,7 @@
 import {
   BadRequestException,
+  HttpException,
+  HttpStatus,
   Injectable,
   Logger,
   NotFoundException,
@@ -275,6 +277,23 @@ const HELPDESK_SYSTEM_PROMPT =
 // réellement utilisé est lu en base à chaque appel (getMaxClarifyingTurns).
 const DEFAULT_MAX_CLARIFYING_TURNS = 3;
 
+// Quota d'IA par utilisateur (étape 4.2) : nombre maximal d'appels réels au
+// fournisseur IA (réponses AGENT avec un tokenCost, donc facturées) sur une
+// fenêtre glissante de 24 heures. 0 = illimité. Valeur par défaut tant que
+// system_settings n'a pas été seedé ; sinon lue en base à chaque appel.
+const DEFAULT_AI_DAILY_QUOTA_PER_USER = 30;
+const AI_QUOTA_WINDOW_MS = 24 * 60 * 60 * 1000;
+
+export interface AiQuotaStatus {
+  // 0 = illimité.
+  limit: number;
+  used: number;
+  // null quand le quota est illimité.
+  remaining: number | null;
+  // Moment où au moins une demande se libère ; null si rien n'est bloqué.
+  resetsAt: string | null;
+}
+
 const DEGRADED_SUGGESTED_STEPS = [
   "Redémarrez l'appareil ou l'application concernée.",
   'Vérifiez les branchements et la connexion réseau.',
@@ -522,6 +541,8 @@ export class AiService {
         "Aucune catégorie ou priorité n'est configurée pour le moment.",
       );
     }
+
+    if (this.client) await this.assertWithinQuota(userId);
 
     const conversation = await this.prisma.aiConversation.create({
       data: { userId, provider: AiProviderName.CLAUDE, model: MODEL },
@@ -772,6 +793,8 @@ export class AiService {
       );
     }
 
+    if (this.client) await this.assertWithinQuota(userId);
+
     const conversation = await this.getOrStartConversation(
       conversationId,
       userId,
@@ -931,6 +954,81 @@ export class AiService {
       where: { id: 'singleton' },
     });
     return settings?.maxClarifyingTurns ?? DEFAULT_MAX_CLARIFYING_TURNS;
+  }
+
+  private async getAiDailyQuotaPerUser(): Promise<number> {
+    const settings = await this.prisma.systemSettings.findUnique({
+      where: { id: 'singleton' },
+    });
+    return settings?.aiDailyQuotaPerUser ?? DEFAULT_AI_DAILY_QUOTA_PER_USER;
+  }
+
+  // Étape 4.2 : état du quota d'IA d'un utilisateur. Seuls les appels réels
+  // au fournisseur comptent (tokenCost renseigné) : le mode dégradé et les
+  // appels échoués ne coûtent rien et ne consomment donc pas le quota.
+  async getQuotaStatus(userId: string): Promise<AiQuotaStatus> {
+    const limit = await this.getAiDailyQuotaPerUser();
+    const since = new Date(Date.now() - AI_QUOTA_WINDOW_MS);
+    const where = {
+      role: AiMessageRole.AGENT,
+      tokenCost: { not: null },
+      createdAt: { gte: since },
+      conversation: { userId },
+    };
+    const used = await this.prisma.aiMessage.count({ where });
+
+    if (limit <= 0) {
+      return { limit: 0, used, remaining: null, resetsAt: null };
+    }
+    const remaining = Math.max(limit - used, 0);
+    if (remaining > 0) {
+      return { limit, used, remaining, resetsAt: null };
+    }
+    // Une demande se libère quand le (used - limit + 1)-ième appel le plus
+    // ancien de la fenêtre sort des 24 heures.
+    const oldest = await this.prisma.aiMessage.findMany({
+      where,
+      select: { createdAt: true },
+      orderBy: { createdAt: 'asc' },
+      skip: used - limit,
+      take: 1,
+    });
+    const freedAt = oldest[0]
+      ? new Date(oldest[0].createdAt.getTime() + AI_QUOTA_WINDOW_MS)
+      : new Date(Date.now() + AI_QUOTA_WINDOW_MS);
+    return { limit, used, remaining: 0, resetsAt: freedAt.toISOString() };
+  }
+
+  // Lève une erreur 429 claire, avant toute écriture en base, quand
+  // l'utilisateur a épuisé son quota. N'est appelée que si un fournisseur IA
+  // réel est configuré (sinon rien n'est facturé).
+  private async assertWithinQuota(userId: string): Promise<void> {
+    const status = await this.getQuotaStatus(userId);
+    if (status.limit === 0 || (status.remaining ?? 0) > 0) return;
+
+    const waitMs = status.resetsAt
+      ? Math.max(new Date(status.resetsAt).getTime() - Date.now(), 0)
+      : AI_QUOTA_WINDOW_MS;
+    const totalMinutes = Math.max(Math.ceil(waitMs / 60000), 1);
+    const hours = Math.floor(totalMinutes / 60);
+    const minutes = totalMinutes % 60;
+    const delay =
+      hours > 0
+        ? `${hours} h${minutes > 0 ? ` ${minutes} min` : ''}`
+        : `${minutes} min`;
+
+    throw new HttpException(
+      {
+        statusCode: HttpStatus.TOO_MANY_REQUESTS,
+        error: 'AI_QUOTA_EXCEEDED',
+        message:
+          `Vous avez atteint votre limite de ${status.limit} demandes à l'assistant IA sur 24 heures. ` +
+          `Une demande se libère dans environ ${delay}. ` +
+          'En attendant, vous pouvez remplir le formulaire vous-même ou contacter le soutien technique.',
+        quota: status,
+      },
+      HttpStatus.TOO_MANY_REQUESTS,
+    );
   }
 
   private async getOrStartConversation(
@@ -1231,6 +1329,8 @@ export class AiService {
     question: string,
     context: TechnicianAssistContext,
   ): Promise<TechnicianAssistResult> {
+    if (this.client) await this.assertWithinQuota(technicianId);
+
     const conversation = await this.prisma.aiConversation.create({
       data: {
         userId: technicianId,

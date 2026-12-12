@@ -48,6 +48,7 @@ export class AdminService {
       data: {
         organizationName: dto.organizationName,
         maxClarifyingTurns: dto.maxClarifyingTurns,
+        aiDailyQuotaPerUser: dto.aiDailyQuotaPerUser,
       },
     });
 
@@ -59,10 +60,12 @@ export class AdminService {
       beforeState: {
         organizationName: before.organizationName,
         maxClarifyingTurns: before.maxClarifyingTurns,
+        aiDailyQuotaPerUser: before.aiDailyQuotaPerUser,
       },
       afterState: {
         organizationName: updated.organizationName,
         maxClarifyingTurns: updated.maxClarifyingTurns,
+        aiDailyQuotaPerUser: updated.aiDailyQuotaPerUser,
       },
     });
 

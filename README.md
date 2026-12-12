@@ -73,7 +73,7 @@ ai-help-desk-v2/
 
 ## Prérequis
 
-- Node.js 22+ (Node 20 n'est plus maintenu depuis avril 2026)
+- Node.js 22+ (Node 20 n'est plus maintenu depuis avril 2026). Un fichier `.nvmrc` à la racine permet `nvm use` pour prendre la bonne version
 - npm
 - PostgreSQL 16+ (installation locale **ou** Docker — voir ci-dessous)
 
@@ -128,6 +128,7 @@ cp .env.example .env
 | `EMAIL_FROM` | Adresse d'expédition des courriels (ex. `AI Help Desk <support@votre-domaine.com>`), sur un domaine vérifié chez Resend. Absente : `onboarding@resend.dev`, qui n'envoie qu'à l'adresse du propriétaire du compte Resend |
 | `PASSWORD_RESET_TOKEN_TTL_MINUTES` | Durée de validité d'un lien « Mot de passe oublié », en minutes. Défaut : 30, plafonné à 120 |
 | `TRUST_PROXY_HOPS` | Nombre de proxys devant le backend, pour lire la vraie adresse IP du visiteur (limitation du nombre de requêtes). Défaut : 2 en production, 0 en local |
+| `LOGIN_EVENTS_RETENTION_DAYS` | Nombre de jours de conservation du journal des connexions (adresses IP et navigateurs compris), purgé chaque nuit. Défaut : 90 |
 | `DEMO_STAFF_LOGIN_ENABLED` | `true` réactive la connexion des comptes de démonstration du personnel (`@demo.example` qui ne sont pas en lecture seule). Désactivée par défaut : seul le compte visiteur peut se connecter |
 | `REDIS_URL` | Connexion Redis pour la file BullMQ `notifications-delivery` (envoi asynchrone des notifications). Par défaut `redis://localhost:6379`. Optionnelle : Redis indisponible → repli automatique sur l'envoi synchrone (voir `backend/src/notifications-delivery/`) |
 
