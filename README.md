@@ -73,7 +73,7 @@ ai-help-desk-v2/
 
 ## Prérequis
 
-- Node.js 22+ (Node 20 n'est plus maintenu depuis avril 2026)
+- Node.js 22+ (Node 20 n'est plus maintenu depuis avril 2026). Un fichier `.nvmrc` à la racine permet `nvm use` pour prendre la bonne version
 - npm
 - PostgreSQL 16+ (installation locale **ou** Docker — voir ci-dessous)
 
