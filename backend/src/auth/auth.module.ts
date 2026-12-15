@@ -8,6 +8,7 @@ import { AuthController } from './auth.controller';
 import { AuthService } from './auth.service';
 import { LoginEventsController } from './login-events.controller';
 import { LoginEventsService } from './login-events.service';
+import { MfaService } from './mfa.service';
 import { PasswordResetService } from './password-reset.service';
 import { JwtStrategy } from './strategies/jwt.strategy';
 
@@ -33,9 +34,10 @@ import { JwtStrategy } from './strategies/jwt.strategy';
   providers: [
     AuthService,
     LoginEventsService,
+    MfaService,
     PasswordResetService,
     JwtStrategy,
   ],
-  exports: [AuthService],
+  exports: [AuthService, MfaService],
 })
 export class AuthModule {}

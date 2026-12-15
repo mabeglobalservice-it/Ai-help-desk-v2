@@ -52,6 +52,9 @@ const REASON_LABELS: Record<LoginEventReason, string> = {
   ACCOUNT_DISABLED: "Compte désactivé",
   NO_PASSWORD: "Aucun mot de passe défini",
   DEMO_LOGIN_BLOCKED: "Compte de démonstration bloqué",
+  WRONG_MFA_CODE: "Code de double authentification incorrect",
+  MFA_TOO_MANY_ATTEMPTS: "Trop de codes incorrects",
+  SUCCESS_RECOVERY_CODE: "Connexion avec un code de secours",
 };
 
 const dateTimeFormatter = new Intl.DateTimeFormat("fr-CA", {

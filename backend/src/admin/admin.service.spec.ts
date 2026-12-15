@@ -8,6 +8,7 @@ describe('AdminService', () => {
   let service: AdminService;
   let prisma: {
     systemSettings: { upsert: jest.Mock; update: jest.Mock };
+    user: { findUnique: jest.Mock };
     integrationConfig: { findMany: jest.Mock; upsert: jest.Mock };
     aiProviderConfig: { findFirst: jest.Mock };
   };
@@ -17,6 +18,7 @@ describe('AdminService', () => {
   beforeEach(async () => {
     prisma = {
       systemSettings: { upsert: jest.fn(), update: jest.fn() },
+      user: { findUnique: jest.fn() },
       integrationConfig: {
         findMany: jest.fn().mockResolvedValue([]),
         upsert: jest.fn(),
@@ -101,6 +103,46 @@ describe('AdminService', () => {
             maxClarifyingTurns: 5,
             aiDailyQuotaPerUser: 10,
           },
+        }),
+      );
+    });
+  });
+
+  describe('obligation de double authentification des admins (étape 5)', () => {
+    beforeEach(() => {
+      prisma.systemSettings.upsert.mockResolvedValue({
+        id: 'singleton',
+        requireAdminMfa: false,
+      });
+      prisma.systemSettings.update.mockResolvedValue({
+        id: 'singleton',
+        requireAdminMfa: true,
+      });
+    });
+
+    it("refuse de l'exiger si l'admin ne l'a pas activée sur son compte", async () => {
+      prisma.user.findUnique.mockResolvedValue({ mfaEnabledAt: null });
+
+      await expect(
+        service.updateSettings({ requireAdminMfa: true }, 'admin-1'),
+      ).rejects.toThrow(BadRequestException);
+      expect(prisma.systemSettings.update).not.toHaveBeenCalled();
+    });
+
+    it("l'exige quand l'admin l'a déjà, et le note au journal d'audit", async () => {
+      prisma.user.findUnique.mockResolvedValue({ mfaEnabledAt: new Date() });
+
+      await service.updateSettings({ requireAdminMfa: true }, 'admin-1');
+
+      expect(prisma.systemSettings.update).toHaveBeenCalledWith(
+        expect.objectContaining({
+          data: expect.objectContaining({ requireAdminMfa: true }),
+        }),
+      );
+      expect(auditLogService.record).toHaveBeenCalledWith(
+        expect.objectContaining({
+          beforeState: expect.objectContaining({ requireAdminMfa: false }),
+          afterState: expect.objectContaining({ requireAdminMfa: true }),
         }),
       );
     });

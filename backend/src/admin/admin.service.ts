@@ -43,12 +43,27 @@ export class AdminService {
 
   async updateSettings(dto: UpdateSystemSettingsDto, actorId: string) {
     const before = await this.getSettings();
+
+    // Étape 5 : on n'exige la double authentification des admins que si
+    // celui qui l'active l'a déjà, pour ne pas se bloquer soi-même.
+    if (dto.requireAdminMfa === true && !before.requireAdminMfa) {
+      const actor = await this.prisma.user.findUnique({
+        where: { id: actorId },
+        select: { mfaEnabledAt: true },
+      });
+      if (!actor?.mfaEnabledAt) {
+        throw new BadRequestException(
+          "Activez d'abord la double authentification sur votre propre compte (page Sécurité), puis revenez activer ce réglage.",
+        );
+      }
+    }
     const updated = await this.prisma.systemSettings.update({
       where: { id: SETTINGS_ID },
       data: {
         organizationName: dto.organizationName,
         maxClarifyingTurns: dto.maxClarifyingTurns,
         aiDailyQuotaPerUser: dto.aiDailyQuotaPerUser,
+        requireAdminMfa: dto.requireAdminMfa,
       },
     });
 
@@ -61,11 +76,13 @@ export class AdminService {
         organizationName: before.organizationName,
         maxClarifyingTurns: before.maxClarifyingTurns,
         aiDailyQuotaPerUser: before.aiDailyQuotaPerUser,
+        requireAdminMfa: before.requireAdminMfa,
       },
       afterState: {
         organizationName: updated.organizationName,
         maxClarifyingTurns: updated.maxClarifyingTurns,
         aiDailyQuotaPerUser: updated.aiDailyQuotaPerUser,
+        requireAdminMfa: updated.requireAdminMfa,
       },
     });
 

@@ -6,6 +6,7 @@ import {
   FileCode2,
   KeyRound,
   LogIn,
+  LockKeyhole,
   LayoutDashboard,
   ScrollText,
   Settings2,
@@ -94,6 +95,19 @@ export const NAV_GROUPS: NavGroup[] = [
       { href: "/admin/audit-logs", label: "Journal d'audit", icon: ScrollText, roles: ADMIN_ROLES },
       { href: "/admin/login-events", label: "Connexions", icon: LogIn, roles: ADMIN_ROLES, readOnly: "hide" },
       { href: "/admin/settings", label: "Configuration", icon: Settings2, roles: ADMIN_ROLES },
+    ],
+  },
+  {
+    label: "Mon compte",
+    items: [
+      // Étape 5 : double authentification du compte connecté.
+      {
+        href: "/securite",
+        label: "Sécurité",
+        icon: LockKeyhole,
+        roles: ALL_ROLES,
+        readOnly: "hide",
+      },
     ],
   },
 ];

@@ -38,6 +38,11 @@ const ACTION_LABELS: Record<string, string> = {
   TEAM_CREATED: "Équipe créée",
   TEAM_UPDATED: "Équipe modifiée",
   AI_REQUEST_REFUSED: "Demande refusée par l'IA",
+  MFA_ENABLED: "Double authentification activée",
+  MFA_DISABLED: "Double authentification désactivée",
+  MFA_RECOVERY_CODES_REGENERATED: "Nouveaux codes de secours",
+  MFA_RECOVERY_CODE_USED: "Code de secours utilisé",
+  MFA_RESET_BY_ADMIN: "Double authentification réinitialisée par un admin",
 };
 
 const ACTOR_TYPE_LABELS: Record<string, string> = {

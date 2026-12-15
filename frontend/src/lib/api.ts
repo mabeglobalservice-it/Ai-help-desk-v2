@@ -5,22 +5,39 @@ const API_URL = `${process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:3000"}/a
 
 export class ApiError extends Error {
   status: number;
+  // Code machine renvoyé par certaines erreurs (ex. MFA_SETUP_REQUIRED).
+  code?: string;
 
-  constructor(status: number, message: string) {
+  constructor(status: number, message: string, code?: string) {
     super(message);
     this.status = status;
+    this.code = code;
   }
 }
 
-async function parseErrorMessage(response: Response): Promise<string> {
+// Étape 5 : un admin qui doit activer la double authentification reçoit ce
+// code sur toute autre page ; on l'envoie alors sur la page Sécurité.
+export const MFA_SETUP_REQUIRED = "MFA_SETUP_REQUIRED";
+export const SECURITY_PAGE = "/securite";
+
+async function parseError(
+  response: Response,
+): Promise<{ message: string; code?: string }> {
   try {
     const body = await response.json();
-    if (Array.isArray(body?.message)) return body.message.join(", ");
-    if (typeof body?.message === "string") return body.message;
+    const code = typeof body?.error === "string" ? body.error : undefined;
+    if (Array.isArray(body?.message))
+      return { message: body.message.join(", "), code };
+    if (typeof body?.message === "string")
+      return { message: body.message, code };
   } catch {
     // response had no JSON body
   }
-  return "Une erreur est survenue.";
+  return { message: "Une erreur est survenue." };
+}
+
+async function parseErrorMessage(response: Response): Promise<string> {
+  return (await parseError(response)).message;
 }
 
 // Concurrent 401s share a single in-flight refresh instead of each rotating
@@ -96,7 +113,21 @@ async function apiFetch<T>(
   });
 
   if (!response.ok) {
-    throw new ApiError(response.status, await parseErrorMessage(response));
+    const { message, code } = await parseError(response);
+    if (
+      code === MFA_SETUP_REQUIRED &&
+      typeof window !== "undefined" &&
+      window.location.pathname !== SECURITY_PAGE
+    ) {
+      // Hors composant React (pas de routeur ici) : un rechargement complet
+      // est voulu, la session revient par le refresh silencieux.
+      // eslint-disable-next-line @next/next/no-location-assign-relative-destination
+      window.location.assign(`${SECURITY_PAGE}?obligatoire=1`);
+      // La page change : on ne rend pas l'erreur à l'écran appelant, qui
+      // pourrait sinon fermer la session en voyant un 403.
+      return new Promise<T>(() => {});
+    }
+    throw new ApiError(response.status, message, code);
   }
 
   return response.json();
@@ -115,10 +146,21 @@ export interface SessionUser {
   isReadOnly?: boolean;
 }
 
-export interface LoginResponse {
+export interface LoginSuccess {
+  mfaRequired?: false;
   accessToken: string;
   user: SessionUser;
+  // Étape 5 : admin qui doit activer la double authentification.
+  mfaSetupRequired?: boolean;
 }
+
+// Étape 5 : bon mot de passe, il reste le code de l'application.
+export interface LoginMfaChallenge {
+  mfaRequired: true;
+  mfaToken: string;
+}
+
+export type LoginResponse = LoginSuccess | LoginMfaChallenge;
 
 export async function login(email: string, password: string): Promise<LoginResponse> {
   const response = await fetch(`${API_URL}/auth/login`, {
@@ -133,6 +175,81 @@ export async function login(email: string, password: string): Promise<LoginRespo
   }
 
   return response.json();
+}
+
+export async function loginWithMfa(
+  mfaToken: string,
+  code: string,
+): Promise<LoginSuccess> {
+  const response = await fetch(`${API_URL}/auth/login/mfa`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    credentials: "include",
+    body: JSON.stringify({ mfaToken, code }),
+  });
+
+  if (!response.ok) {
+    throw new ApiError(response.status, await parseErrorMessage(response));
+  }
+
+  return response.json();
+}
+
+// Étape 5 : double authentification du compte connecté.
+export interface MfaStatus {
+  enabled: boolean;
+  enabledAt: string | null;
+  recoveryCodesLeft: number;
+  // Obligatoire pour ce compte (admin, réglage actif) : impossible de la désactiver.
+  required: boolean;
+}
+
+export function getMfaStatus(token: string): Promise<MfaStatus> {
+  return apiFetch<MfaStatus>("/auth/mfa/status", token);
+}
+
+export function startMfaSetup(
+  token: string,
+): Promise<{ secret: string; otpauthUri: string }> {
+  return apiFetch("/auth/mfa/setup", token, { method: "POST" });
+}
+
+export function confirmMfaSetup(
+  token: string,
+  code: string,
+): Promise<{ recoveryCodes: string[] }> {
+  return apiFetch("/auth/mfa/confirm", token, {
+    method: "POST",
+    body: JSON.stringify({ code }),
+  });
+}
+
+export function regenerateMfaRecoveryCodes(
+  token: string,
+  code: string,
+): Promise<{ recoveryCodes: string[] }> {
+  return apiFetch("/auth/mfa/recovery-codes", token, {
+    method: "POST",
+    body: JSON.stringify({ code }),
+  });
+}
+
+export function disableMfa(
+  token: string,
+  password: string,
+  code: string,
+): Promise<{ enabled: false }> {
+  return apiFetch("/auth/mfa/disable", token, {
+    method: "POST",
+    body: JSON.stringify({ password, code }),
+  });
+}
+
+export function resetUserMfa(
+  token: string,
+  userId: string,
+): Promise<{ mfaEnabled: false }> {
+  return apiFetch(`/users/${userId}/mfa/reset`, token, { method: "POST" });
 }
 
 // « Mot de passe oublié » : routes publiques, sans jeton.
@@ -781,6 +898,8 @@ export interface AdminUser {
   team: Team | null;
   isActive: boolean;
   canApproveAutomations: boolean;
+  // Étape 5 : date d'activation de la double authentification, ou null.
+  mfaEnabledAt?: string | null;
   createdAt: string;
   specialties: TechnicianSpecialty[];
 }
@@ -1204,7 +1323,11 @@ export type LoginEventReason =
   | "WRONG_PASSWORD"
   | "ACCOUNT_DISABLED"
   | "NO_PASSWORD"
-  | "DEMO_LOGIN_BLOCKED";
+  | "DEMO_LOGIN_BLOCKED"
+  // Étape 5 : double authentification.
+  | "WRONG_MFA_CODE"
+  | "MFA_TOO_MANY_ATTEMPTS"
+  | "SUCCESS_RECOVERY_CODE";
 
 export interface LoginEventEntry {
   id: string;
@@ -1445,6 +1568,8 @@ export interface SystemSettings {
   maxClarifyingTurns: number;
   // Quota d'IA par utilisateur sur 24 heures glissantes (0 = illimité).
   aiDailyQuotaPerUser: number;
+  // Étape 5 : double authentification exigée pour les admins.
+  requireAdminMfa?: boolean;
   updatedAt: string;
 }
 
@@ -1458,6 +1583,7 @@ export function updateSystemSettings(
     organizationName?: string;
     maxClarifyingTurns?: number;
     aiDailyQuotaPerUser?: number;
+    requireAdminMfa?: boolean;
   },
 ): Promise<SystemSettings> {
   return apiFetch<SystemSettings>("/admin/settings", token, {

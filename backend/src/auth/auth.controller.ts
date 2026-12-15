@@ -16,9 +16,13 @@ import { Throttle } from '@nestjs/throttler';
 import type { Request, Response } from 'express';
 import { AuthService } from './auth.service';
 import { LoginDto } from './dto/login.dto';
+import { MfaCodeDto, MfaDisableDto, MfaLoginDto } from './dto/mfa.dto';
 import { ForgotPasswordDto, ResetPasswordDto } from './dto/password-reset.dto';
 import { PasswordResetService } from './password-reset.service';
-import { AllowReadOnly } from './decorators/read-only.decorator';
+import { AllowWithoutMfa } from './decorators/mfa.decorator';
+import { AllowReadOnly, DenyReadOnly } from './decorators/read-only.decorator';
+import { LoginContext } from './login-events.service';
+import { MfaService } from './mfa.service';
 import { JwtAuthGuard } from './guards/jwt-auth.guard';
 
 const REFRESH_TOKEN_COOKIE = 'refreshToken';
@@ -34,7 +38,16 @@ export class AuthController {
     private readonly authService: AuthService,
     private readonly configService: ConfigService,
     private readonly passwordResetService: PasswordResetService,
+    private readonly mfaService: MfaService,
   ) {}
+
+  private loginContext(req: Request): LoginContext {
+    const userAgent = req.headers['user-agent'];
+    return {
+      ipAddress: req.ip ?? null,
+      userAgent: typeof userAgent === 'string' ? userAgent : null,
+    };
+  }
 
   private refreshTokenMaxAgeMs(): number {
     const days = Number(
@@ -76,22 +89,117 @@ export class AuthController {
     @Req() req: Request,
     @Res({ passthrough: true }) res: Response,
   ) {
-    const userAgent = req.headers['user-agent'];
-    const { refreshToken, ...result } = await this.authService.login(
+    const result = await this.authService.login(
       loginDto.email,
       loginDto.password,
-      {
-        ipAddress: req.ip ?? null,
-        userAgent: typeof userAgent === 'string' ? userAgent : null,
-      },
+      this.loginContext(req),
     );
+    // Étape 5 : compte protégé par la double authentification. Aucun
+    // cookie ni jeton d'accès tant que le code n'est pas validé.
+    if (result.mfaRequired) {
+      return result;
+    }
+    const { refreshToken, ...rest } = result;
     this.setRefreshTokenCookie(res, refreshToken);
-    return result;
+    return rest;
+  }
+
+  @ApiOperation({
+    summary:
+      "Deuxième étape de connexion : code de l'application d'authentification ou code de secours",
+  })
+  @Throttle({ default: { limit: 5, ttl: 60_000 } })
+  @HttpCode(HttpStatus.OK)
+  @Post('login/mfa')
+  async loginWithMfa(
+    @Body() dto: MfaLoginDto,
+    @Req() req: Request,
+    @Res({ passthrough: true }) res: Response,
+  ) {
+    const result = await this.authService.loginWithMfa(
+      dto.mfaToken,
+      dto.code,
+      this.loginContext(req),
+    );
+    if (result.mfaRequired) {
+      // Ne se produit pas : loginWithMfa termine toujours la connexion.
+      throw new UnauthorizedException('Identifiants invalides');
+    }
+    const { refreshToken, ...rest } = result;
+    this.setRefreshTokenCookie(res, refreshToken);
+    return rest;
+  }
+
+  @ApiOperation({ summary: 'État de la double authentification du compte' })
+  @ApiBearerAuth()
+  @UseGuards(JwtAuthGuard)
+  @AllowWithoutMfa()
+  @DenyReadOnly()
+  @Get('mfa/status')
+  mfaStatus(@Req() req: Request) {
+    const requester = req.user as { userId: string };
+    return this.mfaService.getStatus(requester.userId);
+  }
+
+  @ApiOperation({
+    summary: "Préparer l'activation : clé à ajouter dans l'application",
+  })
+  @ApiBearerAuth()
+  @UseGuards(JwtAuthGuard)
+  @AllowWithoutMfa()
+  @DenyReadOnly()
+  @Throttle({ default: { limit: 10, ttl: 60_000 } })
+  @HttpCode(HttpStatus.OK)
+  @Post('mfa/setup')
+  mfaSetup(@Req() req: Request) {
+    const requester = req.user as { userId: string };
+    return this.mfaService.startSetup(requester.userId);
+  }
+
+  @ApiOperation({
+    summary: 'Activer la double authentification avec un premier code',
+  })
+  @ApiBearerAuth()
+  @UseGuards(JwtAuthGuard)
+  @AllowWithoutMfa()
+  @DenyReadOnly()
+  @Throttle({ default: { limit: 10, ttl: 60_000 } })
+  @HttpCode(HttpStatus.OK)
+  @Post('mfa/confirm')
+  mfaConfirm(@Body() dto: MfaCodeDto, @Req() req: Request) {
+    const requester = req.user as { userId: string };
+    return this.mfaService.confirmSetup(requester.userId, dto.code);
+  }
+
+  @ApiOperation({ summary: 'Générer de nouveaux codes de secours' })
+  @ApiBearerAuth()
+  @UseGuards(JwtAuthGuard)
+  @DenyReadOnly()
+  @Throttle({ default: { limit: 10, ttl: 60_000 } })
+  @HttpCode(HttpStatus.OK)
+  @Post('mfa/recovery-codes')
+  mfaRecoveryCodes(@Body() dto: MfaCodeDto, @Req() req: Request) {
+    const requester = req.user as { userId: string };
+    return this.mfaService.regenerateRecoveryCodes(requester.userId, dto.code);
+  }
+
+  @ApiOperation({ summary: 'Désactiver la double authentification' })
+  @ApiBearerAuth()
+  @UseGuards(JwtAuthGuard)
+  @DenyReadOnly()
+  @Throttle({ default: { limit: 5, ttl: 60_000 } })
+  @HttpCode(HttpStatus.OK)
+  @Post('mfa/disable')
+  async mfaDisable(@Body() dto: MfaDisableDto, @Req() req: Request) {
+    const requester = req.user as { userId: string };
+    await this.mfaService.disable(requester.userId, dto.password, dto.code);
+    return { enabled: false };
   }
 
   @ApiOperation({ summary: "Retourne l'identité de l'utilisateur courant" })
   @ApiBearerAuth()
   @UseGuards(JwtAuthGuard)
+  @AllowWithoutMfa()
   @Get('me')
   me(@Req() req: Request) {
     return req.user;
@@ -127,6 +235,7 @@ export class AuthController {
   @UseGuards(JwtAuthGuard)
   @HttpCode(HttpStatus.OK)
   @AllowReadOnly()
+  @AllowWithoutMfa()
   @Post('logout')
   async logout(@Req() req: Request, @Res({ passthrough: true }) res: Response) {
     const requester = req.user as { userId: string };

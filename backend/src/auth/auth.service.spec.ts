@@ -1,19 +1,29 @@
 import { Test, TestingModule } from '@nestjs/testing';
-import { UnauthorizedException } from '@nestjs/common';
+import { HttpException, UnauthorizedException } from '@nestjs/common';
 import { JwtService } from '@nestjs/jwt';
 import { ConfigService } from '@nestjs/config';
 import * as bcrypt from 'bcrypt';
-import { AuthService } from './auth.service';
+import { AuthService, LoginResult, MFA_MAX_FAILURES } from './auth.service';
+import { MfaService } from './mfa.service';
 import { LoginEventsService } from './login-events.service';
 import { PrismaService } from '../prisma/prisma.service';
-import { Role } from '../../generated/prisma/client';
+import { LoginEventReason, Role } from '../../generated/prisma/client';
 
 jest.mock('bcrypt', () => ({ compare: jest.fn() }));
+
+// Connexion terminée (pas d'étape de double authentification en attente).
+function completed(result: LoginResult) {
+  if (result.mfaRequired) {
+    throw new Error('connexion en attente du code de double authentification');
+  }
+  return result;
+}
 
 describe('AuthService', () => {
   let service: AuthService;
   let prisma: {
     user: { findUnique: jest.Mock };
+    loginEvent: { count: jest.Mock };
     refreshToken: {
       create: jest.Mock;
       findFirst: jest.Mock;
@@ -22,8 +32,9 @@ describe('AuthService', () => {
       deleteMany: jest.Mock;
     };
   };
-  let jwtService: { signAsync: jest.Mock };
+  let jwtService: { signAsync: jest.Mock; verifyAsync: jest.Mock };
   let loginEvents: { record: jest.Mock };
+  let mfaService: { needsSetup: jest.Mock; verifySecondFactor: jest.Mock };
 
   const activeUser = {
     id: 'user-1',
@@ -37,6 +48,7 @@ describe('AuthService', () => {
   beforeEach(async () => {
     prisma = {
       user: { findUnique: jest.fn() },
+      loginEvent: { count: jest.fn().mockResolvedValue(0) },
       refreshToken: {
         create: jest.fn().mockResolvedValue({}),
         findFirst: jest.fn(),
@@ -45,8 +57,15 @@ describe('AuthService', () => {
         deleteMany: jest.fn().mockResolvedValue({ count: 0 }),
       },
     };
-    jwtService = { signAsync: jest.fn().mockResolvedValue('signed.jwt.token') };
+    jwtService = {
+      signAsync: jest.fn().mockResolvedValue('signed.jwt.token'),
+      verifyAsync: jest.fn(),
+    };
     loginEvents = { record: jest.fn().mockResolvedValue(undefined) };
+    mfaService = {
+      needsSetup: jest.fn().mockResolvedValue(false),
+      verifySecondFactor: jest.fn(),
+    };
 
     const module: TestingModule = await Test.createTestingModule({
       providers: [
@@ -54,6 +73,7 @@ describe('AuthService', () => {
         { provide: PrismaService, useValue: prisma },
         { provide: JwtService, useValue: jwtService },
         { provide: LoginEventsService, useValue: loginEvents },
+        { provide: MfaService, useValue: mfaService },
         {
           provide: ConfigService,
           useValue: { get: jest.fn().mockReturnValue('30') },
@@ -64,6 +84,9 @@ describe('AuthService', () => {
     service = module.get(AuthService);
     jest.clearAllMocks();
     (bcrypt.compare as jest.Mock).mockResolvedValue(true);
+    prisma.loginEvent.count.mockResolvedValue(0);
+    mfaService.needsSetup.mockResolvedValue(false);
+    jwtService.signAsync.mockResolvedValue('signed.jwt.token');
   });
 
   describe('login', () => {
@@ -109,7 +132,9 @@ describe('AuthService', () => {
     it('returns tokens and the safe user profile on success', async () => {
       prisma.user.findUnique.mockResolvedValue(activeUser);
 
-      const result = await service.login(activeUser.email, 'correct');
+      const result = completed(
+        await service.login(activeUser.email, 'correct'),
+      );
 
       expect(result.accessToken).toBe('signed.jwt.token');
       expect(typeof result.refreshToken).toBe('string');
@@ -224,7 +249,9 @@ describe('AuthService', () => {
       });
       (bcrypt.compare as jest.Mock).mockResolvedValue(true);
 
-      const result = await service.login('visiteur@demo.example', 'correct');
+      const result = completed(
+        await service.login('visiteur@demo.example', 'correct'),
+      );
       expect(result.accessToken).toBe('signed.jwt.token');
     });
 
@@ -237,7 +264,153 @@ describe('AuthService', () => {
       });
       (bcrypt.compare as jest.Mock).mockResolvedValue(true);
 
-      const result = await service.login('superviseur@demo.example', 'correct');
+      const result = completed(
+        await service.login('superviseur@demo.example', 'correct'),
+      );
+      expect(result.accessToken).toBe('signed.jwt.token');
+    });
+  });
+
+  describe('double authentification (étape 5)', () => {
+    const mfaUser = {
+      ...activeUser,
+      role: Role.ADMIN,
+      isReadOnly: false,
+      mfaSecret: 'v1:chiffré',
+      mfaEnabledAt: new Date('2026-12-15T10:00:00Z'),
+      mfaLastUsedStep: null,
+      mfaRecoveryCodes: [],
+    };
+    const context = { ipAddress: '203.0.113.7', userAgent: 'Jest' };
+
+    it('demande le code après le bon mot de passe, sans session ni entrée au journal', async () => {
+      prisma.user.findUnique.mockResolvedValue(mfaUser);
+      jwtService.signAsync.mockResolvedValue('mfa.step.token');
+
+      const result = await service.login(mfaUser.email, 'correct', context);
+
+      expect(result).toEqual({ mfaRequired: true, mfaToken: 'mfa.step.token' });
+      expect(prisma.refreshToken.create).not.toHaveBeenCalled();
+      expect(loginEvents.record).not.toHaveBeenCalled();
+      // Jeton d'étape signé avec une clé distincte des jetons d'accès.
+      const [payload, options] = jwtService.signAsync.mock.calls[0];
+      expect(payload).toEqual({ sub: mfaUser.id, purpose: 'mfa-login' });
+      expect(options.secret).toMatch(/:mfa-login$/);
+      expect(options.expiresIn).toBe('5m');
+    });
+
+    it("refuse un jeton d'étape invalide ou expiré", async () => {
+      jwtService.verifyAsync.mockRejectedValue(new Error('jwt expired'));
+
+      await expect(
+        service.loginWithMfa('expired', '123456', context),
+      ).rejects.toThrow(UnauthorizedException);
+      expect(mfaService.verifySecondFactor).not.toHaveBeenCalled();
+    });
+
+    it('refuse un jeton signé pour un autre usage', async () => {
+      jwtService.verifyAsync.mockResolvedValue({ sub: mfaUser.id });
+
+      await expect(
+        service.loginWithMfa('access.token', '123456', context),
+      ).rejects.toThrow(UnauthorizedException);
+    });
+
+    it('inscrit un code faux au journal et refuse la connexion', async () => {
+      jwtService.verifyAsync.mockResolvedValue({
+        sub: mfaUser.id,
+        purpose: 'mfa-login',
+      });
+      prisma.user.findUnique.mockResolvedValue(mfaUser);
+      mfaService.verifySecondFactor.mockResolvedValue(null);
+
+      await expect(
+        service.loginWithMfa('step', '000000', context),
+      ).rejects.toThrow(UnauthorizedException);
+      expect(loginEvents.record).toHaveBeenCalledWith(
+        expect.objectContaining({
+          userId: mfaUser.id,
+          success: false,
+          reason: LoginEventReason.WRONG_MFA_CODE,
+          ipAddress: '203.0.113.7',
+        }),
+      );
+      expect(prisma.refreshToken.create).not.toHaveBeenCalled();
+    });
+
+    it('bloque les essais après trop de codes faux en 15 minutes', async () => {
+      jwtService.verifyAsync.mockResolvedValue({
+        sub: mfaUser.id,
+        purpose: 'mfa-login',
+      });
+      prisma.user.findUnique.mockResolvedValue(mfaUser);
+      prisma.loginEvent.count.mockResolvedValue(MFA_MAX_FAILURES);
+
+      const attempt = service.loginWithMfa('step', '123456', context);
+      await expect(attempt).rejects.toThrow(HttpException);
+      await expect(attempt).rejects.toMatchObject({ status: 429 });
+      expect(mfaService.verifySecondFactor).not.toHaveBeenCalled();
+      expect(loginEvents.record).toHaveBeenCalledWith(
+        expect.objectContaining({
+          reason: LoginEventReason.MFA_TOO_MANY_ATTEMPTS,
+        }),
+      );
+    });
+
+    it('ouvre la session avec le bon code', async () => {
+      jwtService.verifyAsync.mockResolvedValue({
+        sub: mfaUser.id,
+        purpose: 'mfa-login',
+      });
+      prisma.user.findUnique.mockResolvedValue(mfaUser);
+      mfaService.verifySecondFactor.mockResolvedValue('totp');
+
+      const result = completed(
+        await service.loginWithMfa('step', '123456', context),
+      );
+
+      expect(result.accessToken).toBe('signed.jwt.token');
+      expect(prisma.refreshToken.create).toHaveBeenCalled();
+      expect(loginEvents.record).toHaveBeenCalledWith(
+        expect.objectContaining({
+          success: true,
+          reason: LoginEventReason.SUCCESS,
+        }),
+      );
+    });
+
+    it('distingue au journal une connexion par code de secours', async () => {
+      jwtService.verifyAsync.mockResolvedValue({
+        sub: mfaUser.id,
+        purpose: 'mfa-login',
+      });
+      prisma.user.findUnique.mockResolvedValue(mfaUser);
+      mfaService.verifySecondFactor.mockResolvedValue('recovery');
+
+      await service.loginWithMfa('step', 'ABCD-EFGH', context);
+
+      expect(loginEvents.record).toHaveBeenCalledWith(
+        expect.objectContaining({
+          success: true,
+          reason: LoginEventReason.SUCCESS_RECOVERY_CODE,
+        }),
+      );
+    });
+
+    it("signale à l'admin sans double authentification qu'il doit l'activer", async () => {
+      prisma.user.findUnique.mockResolvedValue({
+        ...activeUser,
+        role: Role.ADMIN,
+        mfaSecret: null,
+        mfaEnabledAt: null,
+      });
+      mfaService.needsSetup.mockResolvedValue(true);
+
+      const result = completed(
+        await service.login(activeUser.email, 'correct'),
+      );
+
+      expect(result.mfaSetupRequired).toBe(true);
       expect(result.accessToken).toBe('signed.jwt.token');
     });
   });

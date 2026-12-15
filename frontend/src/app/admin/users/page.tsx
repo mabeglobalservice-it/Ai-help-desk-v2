@@ -10,6 +10,7 @@ import {
   getTeams,
   getTicketCategories,
   getUsers,
+  resetUserMfa,
   updateUser,
   updateUserSpecialties,
   type AdminUser,
@@ -257,6 +258,38 @@ export default function AdminUsersPage() {
       );
     } finally {
       setIsResetting(false);
+    }
+  }
+
+  // Étape 5 : téléphone perdu. Un autre admin efface la double
+  // authentification du compte ; la personne la réactive à sa prochaine
+  // connexion (obligatoire si le réglage est actif pour les admins).
+  async function handleResetMfa(targetUser: AdminUser) {
+    if (
+      !window.confirm(
+        `Réinitialiser la double authentification de ${targetUser.displayName} ? Ses sessions ouvertes seront fermées et elle devra la réactiver.`,
+      )
+    ) {
+      return;
+    }
+    const token = getToken();
+    if (!token) {
+      router.replace("/login");
+      return;
+    }
+    setRowError(null);
+    try {
+      await resetUserMfa(token, targetUser.id);
+      toast.success(
+        `Double authentification de ${targetUser.displayName} réinitialisée.`,
+      );
+      await loadUsers(token);
+    } catch (err) {
+      setRowError(
+        err instanceof ApiError
+          ? err.message
+          : "Impossible de réinitialiser la double authentification pour le moment.",
+      );
     }
   }
 
@@ -587,6 +620,7 @@ export default function AdminUsersPage() {
                         <TableHead>Équipe</TableHead>
                         <TableHead>Spécialités</TableHead>
                         <TableHead>Statut</TableHead>
+                        <TableHead>Double auth.</TableHead>
                         <TableHead>Approbations</TableHead>
                         <TableHead>Créé le</TableHead>
                         <TableHead />
@@ -701,6 +735,15 @@ export default function AdminUsersPage() {
                             </Badge>
                           </TableCell>
                           <TableCell>
+                            {rowUser.mfaEnabledAt ? (
+                              <Badge variant="secondary">Activée</Badge>
+                            ) : (
+                              <span className="text-xs text-muted-foreground">
+                                —
+                              </span>
+                            )}
+                          </TableCell>
+                          <TableCell>
                             {rowUser.role === "TECHNICIAN" ? (
                               <Button
                                 variant="outline"
@@ -724,6 +767,16 @@ export default function AdminUsersPage() {
                               <Button variant="outline" size="sm" onClick={() => openResetPassword(rowUser)}>
                                 Mot de passe
                               </Button>
+                              {rowUser.mfaEnabledAt &&
+                              rowUser.id !== user?.id ? (
+                                <Button
+                                  variant="outline"
+                                  size="sm"
+                                  onClick={() => handleResetMfa(rowUser)}
+                                >
+                                  Réinit. double auth.
+                                </Button>
+                              ) : null}
                             </div>
                           </TableCell>
                         </TableRow>

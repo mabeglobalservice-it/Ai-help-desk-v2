@@ -4,6 +4,7 @@ import { PassportStrategy } from '@nestjs/passport';
 import { ExtractJwt, Strategy } from 'passport-jwt';
 import { PrismaService } from '../../prisma/prisma.service';
 import { isDemoStaffLoginBlocked } from '../demo-accounts';
+import { MfaService } from '../mfa.service';
 
 export interface JwtPayload {
   sub: string;
@@ -20,6 +21,7 @@ export class JwtStrategy extends PassportStrategy(Strategy) {
   constructor(
     configService: ConfigService,
     private readonly prisma: PrismaService,
+    private readonly mfaService: MfaService,
   ) {
     super({
       jwtFromRequest: ExtractJwt.fromAuthHeaderAsBearerToken(),
@@ -41,6 +43,7 @@ export class JwtStrategy extends PassportStrategy(Strategy) {
         isActive: true,
         isReadOnly: true,
         passwordChangedAt: true,
+        mfaEnabledAt: true,
       },
     });
 
@@ -63,6 +66,11 @@ export class JwtStrategy extends PassportStrategy(Strategy) {
       email: user.email,
       role: user.role,
       isReadOnly: user.isReadOnly,
+      // Étape 5 : admin sans double authentification alors qu'elle est
+      // exigée. JwtAuthGuard ne lui laisse alors que les routes marquées
+      // @AllowWithoutMfa() (activer la double authentification, se
+      // déconnecter). Le réglage n'est lu que pour un admin sans MFA.
+      mfaSetupRequired: await this.mfaService.needsSetup(user),
     };
   }
 }
