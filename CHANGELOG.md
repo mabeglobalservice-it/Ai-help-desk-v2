@@ -2,6 +2,20 @@
 
 Les changements notables d'AI Help Desk sont listés ici, du plus récent au plus ancien.
 
+## [Non publié] — Étape 5 : alertes d'erreurs gratuites (16 décembre 2026)
+
+### Ajouté
+- **Courriel d'alerte aux administrateurs** quand le backend répond par une erreur serveur (5xx) : heure de Montréal, route (identifiants regroupés, sans la chaîne de requête), type et message de l'erreur, début de la trace, identifiant de requête. Il passe par le service de courriel déjà en place (Resend) : aucun compte de plus.
+- **Limites anti-déluge** : une même erreur une fois par 30 minutes, au plus 4 alertes par heure et 20 par jour (le quota gratuit de Resend est respecté) ; les erreurs tues sont comptées et annoncées dans l'alerte suivante. Une alerte ratée ne casse jamais la réponse.
+- **Workflow « Vérification de la démo »** : toutes les heures en semaine, de 8 h à 20 h, il vérifie que le backend (base de données comprise) et le frontend répondent. Sinon, il ouvre une seule issue « Démo injoignable », envoyée par courriel par GitHub, et la ferme tout seul au retour de la démo.
+- **Capture d'un exemple de courriel d'alerte** (n° 13) pour la vidéo de l'étape 5, produite avec une erreur fictive par le même code que le backend.
+
+### Configuration
+- Rien à faire si `RESEND_API_KEY` est déjà définie : les admins actifs reçoivent les alertes. Optionnel : `ERROR_ALERTS_TO` (autres destinataires), `ERROR_ALERTS_ENABLED=false` (couper), `ERROR_ALERTS_COOLDOWN_MINUTES`, `ERROR_ALERTS_MAX_PER_HOUR`, `ERROR_ALERTS_MAX_PER_DAY`.
+
+### Proposé, pas mis en place
+- Sentry (forfait gratuit) regrouperait les erreurs et suivrait aussi celles du navigateur, mais demande d'ouvrir un compte.
+
 ## [Non publié] — Étape 5 : tests automatisés du navigateur (16 décembre 2026)
 
 ### Ajouté

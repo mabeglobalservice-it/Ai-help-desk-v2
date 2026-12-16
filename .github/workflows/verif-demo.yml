@@ -1,0 +1,100 @@
+name: Vérification de la démo
+
+# Étape 5 : alerte gratuite quand la démo ne répond plus, sans compte externe.
+#
+# Toutes les heures en semaine, de 8 h à 20 h (heure de Montréal), ce workflow
+# vérifie que le backend (/api/v1/health, base de données comprise) et le
+# frontend répondent. Le workflow « Réveil de la démo » les garde éveillés à
+# ces heures-là : une absence de réponse veut donc dire un vrai problème
+# (déploiement raté, base suspendue, heures gratuites de Render épuisées...).
+#
+# En cas de problème, il ouvre UNE issue « Démo injoignable » dans le dépôt :
+# GitHub l'envoie par courriel au propriétaire du dépôt. Tant qu'elle reste
+# ouverte, il n'en ouvre pas d'autre. Quand la démo répond de nouveau, il la
+# ferme tout seul avec un commentaire. Aucun courriel toutes les heures.
+#
+# Adresses : mêmes variables de dépôt que « Réveil de la démo »
+# (DEMO_BACKEND_URL, DEMO_FRONTEND_URL).
+
+on:
+  schedule:
+    # Lundi à vendredi, à 5 minutes après l'heure, de 13 h à 23 h UTC.
+    - cron: "5 13-23 * * 1-5"
+    # Mardi à samedi, 0 h 05 UTC (19 h 05 la veille à Montréal).
+    - cron: "5 0 * * 2-6"
+  workflow_dispatch:
+
+permissions:
+  issues: write
+
+concurrency:
+  group: verif-demo
+  cancel-in-progress: false
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      BACKEND_URL: ${{ vars.DEMO_BACKEND_URL || 'https://ai-help-desk-backend.onrender.com' }}
+      FRONTEND_URL: ${{ vars.DEMO_FRONTEND_URL || 'https://ai-help-desk-frontend.onrender.com' }}
+      GH_TOKEN: ${{ github.token }}
+      ISSUE_TITLE: "Démo injoignable"
+    steps:
+      - name: Vérifier le backend et le frontend
+        id: probe
+        run: |
+          # Jusqu'à 3 essais de 90 secondes : un service qui se réveille met
+          # environ une minute à répondre.
+          probe() {
+            local name="$1" url="$2" code="000"
+            for attempt in 1 2 3; do
+              code=$(curl --silent --output /dev/null --write-out '%{http_code}' \
+                --max-time 90 --location "$url" || echo "000")
+              if [ "$code" -ge 200 ] && [ "$code" -lt 400 ]; then
+                echo "- $name : réponse $code" >> "$GITHUB_STEP_SUMMARY"
+                return 0
+              fi
+              sleep 20
+            done
+            echo "- $name : **injoignable** (dernière réponse $code) sur $url" | tee -a "$GITHUB_STEP_SUMMARY" >> problems.md
+            return 1
+          }
+          ok=true
+          probe "Backend (santé et base de données)" "$BACKEND_URL/api/v1/health" || ok=false
+          probe "Frontend" "$FRONTEND_URL/login" || ok=false
+          echo "ok=$ok" >> "$GITHUB_OUTPUT"
+
+      - name: Ouvrir ou fermer l'issue d'alerte
+        run: |
+          repo="${{ github.repository }}"
+          open_issue=$(gh api "repos/$repo/issues?state=open&per_page=100" \
+            --jq "[.[] | select(.pull_request == null and .title == \"$ISSUE_TITLE\")][0].number // empty")
+          run_url="${{ github.server_url }}/$repo/actions/runs/${{ github.run_id }}"
+          now=$(TZ=America/Toronto date '+%Y-%m-%d %H:%M')
+
+          if [ "${{ steps.probe.outputs.ok }}" = "true" ]; then
+            if [ -n "$open_issue" ]; then
+              gh api "repos/$repo/issues/$open_issue/comments" \
+                -f body="La démo répond de nouveau ($now, heure de Montréal). Vérification : $run_url" >/dev/null
+              gh api -X PATCH "repos/$repo/issues/$open_issue" -f state=closed >/dev/null
+              echo "Issue #$open_issue fermée : la démo répond de nouveau."
+            fi
+            exit 0
+          fi
+
+          if [ -n "$open_issue" ]; then
+            echo "Issue #$open_issue déjà ouverte : pas de nouvelle alerte."
+            exit 0
+          fi
+
+          {
+            echo "La vérification de $now (heure de Montréal) n'a pas obtenu de réponse :"
+            echo
+            cat problems.md
+            echo
+            echo "**Où regarder :** le tableau de bord Render (statut du service, onglet Logs, heures gratuites restantes) et la base de données."
+            echo
+            echo "Cette issue se fermera toute seule quand la démo répondra de nouveau. Détails : $run_url"
+          } > body.md
+          gh api "repos/$repo/issues" -f title="$ISSUE_TITLE" -F body=@body.md --jq '"Issue #\(.number) ouverte"'

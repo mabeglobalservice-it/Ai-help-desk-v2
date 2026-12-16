@@ -146,6 +146,8 @@ cp .env.example .env
 | `DEMO_STAFF_LOGIN_ENABLED` | `true` réactive la connexion des comptes de démonstration du personnel (`@demo.example` qui ne sont pas en lecture seule). Désactivée par défaut : seul le compte visiteur peut se connecter |
 | `MFA_ENCRYPTION_KEY` | Recommandée. Clé de chiffrement des clés de double authentification (au moins 32 caractères aléatoires, même commande que `JWT_SECRET`). Absente : dérivée de `JWT_SECRET`, et changer `JWT_SECRET` obligerait alors à refaire l'activation. À définir avant les premières activations |
 | `MFA_ISSUER` | Optionnelle. Nom affiché dans l'application d'authentification. Défaut : `AI Help Desk` |
+| `ERROR_ALERTS_TO` | Optionnelle. Adresses (séparées par des virgules) qui reçoivent les alertes d'erreurs serveur. Absente : les administrateurs actifs. Voir « Alertes d'erreurs » |
+| `ERROR_ALERTS_ENABLED` | Optionnelle. `false` coupe les alertes d'erreurs par courriel |
 | `REDIS_URL` | Connexion Redis pour la file BullMQ `notifications-delivery` (envoi asynchrone des notifications). Par défaut `redis://localhost:6379`. Optionnelle : Redis indisponible → repli automatique sur l'envoi synchrone (voir `backend/src/notifications-delivery/`) |
 
 **Frontend** (`frontend/.env.local`, à partir de `frontend/.env.local.example`) :
@@ -257,6 +259,15 @@ Pour l'exiger de tous les administrateurs :
 Un admin qui ne l'a pas encore activée est alors envoyé sur la page Sécurité dès sa prochaine action. Téléphone perdu : se connecter avec un code de secours, ou demander à un autre admin le bouton **Réinit. double auth.** dans **Administration → Utilisateurs**. Les comptes de démonstration en lecture seule ne sont pas concernés.
 
 La marche à suivre complète sur Render, étape par étape et avec les captures, est dans [docs/guide-double-authentification.md](docs/guide-double-authentification.md).
+
+### Alertes d'erreurs
+
+Deux alertes gratuites, sans compte à créer :
+
+- **Courriel aux administrateurs** quand le backend répond par une erreur serveur (5xx). Il passe par le service de courriel déjà en place (`RESEND_API_KEY`, comme « Mot de passe oublié ») et donne l'heure, la route, l'erreur et le début de la trace, jamais le contenu de la requête ni ses paramètres. Une même erreur n'est signalée qu'une fois par 30 minutes, avec au plus 4 alertes par heure et 20 par jour ; les erreurs tues sont annoncées dans l'alerte suivante. Réglages optionnels : `ERROR_ALERTS_TO`, `ERROR_ALERTS_ENABLED`, `ERROR_ALERTS_COOLDOWN_MINUTES`, `ERROR_ALERTS_MAX_PER_HOUR`, `ERROR_ALERTS_MAX_PER_DAY`. Sans `RESEND_API_KEY`, rien n'est envoyé.
+- **Démo injoignable** : le workflow GitHub Actions « Vérification de la démo » (`.github/workflows/verif-demo.yml`) vérifie toutes les heures en semaine, de 8 h à 20 h, que le backend (base de données comprise) et le frontend répondent. Sinon, il ouvre une seule issue « Démo injoignable », que GitHub envoie par courriel au propriétaire du dépôt, et la ferme tout seul quand la démo répond de nouveau.
+
+Un outil spécialisé comme Sentry (forfait gratuit) donnerait en plus le regroupement des erreurs et le suivi des navigateurs, mais demande un compte : il n'est pas mis en place.
 
 ### Limites du tier gratuit à connaître
 
