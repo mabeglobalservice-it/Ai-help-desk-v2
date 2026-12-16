@@ -31,7 +31,7 @@ La case ne peut être cochée que par un admin qui a déjà activé la double au
 
 ## 4. Ce qui change à la connexion
 
-Après le mot de passe, la page demande le code à 6 chiffres de l'application. *(capture 09)* Téléphone perdu : le lien **Téléphone perdu ? Utiliser un code de secours** accepte un des 10 codes, une seule fois chacun. *(capture 10)* Un autre admin peut aussi utiliser **Réinit. double auth.** dans **Administration → Utilisateurs**. *(capture 08)*
+Après le mot de passe, la page demande le code à 6 chiffres de l'application. *(capture 09)* Téléphone perdu : le lien **Téléphone perdu ? Utiliser un code de secours** accepte un des 10 codes, une seule fois chacun. *(capture 10)* Un autre admin peut aussi utiliser **Réinit. double auth.** dans **Administration → Utilisateurs**, où la colonne « Double auth. » montre qui l'a activée. *(capture 08)*
 
 ## Captures d'écran
 
@@ -46,7 +46,7 @@ Les captures numérotées viennent du workflow GitHub Actions **Browser tests (P
 | 05 | Les 10 codes de secours (floutés) |
 | 06 | Double authentification activée |
 | 07 | Configuration : option « Exiger » cochée |
-| 08 | Utilisateurs : colonne « Double auth. » et bouton de réinitialisation |
+| 08 | Utilisateurs : colonne « Double auth. » |
 | 09 | Connexion : étape du code à 6 chiffres |
 | 10 | Connexion : code de secours |
 | 11 | Tableau de bord après la connexion avec le code |
