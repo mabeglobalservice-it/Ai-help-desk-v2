@@ -1,4 +1,7 @@
 import { createHmac } from "node:crypto";
+import { readFileSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import { expect, type Page } from "@playwright/test";
 
 // Comptes créés dans une base jetable par le workflow (create-admin + seed:demo).
@@ -19,13 +22,23 @@ export const accounts = {
 // Le backend accepte 5 connexions par minute et par adresse IP (protection
 // contre la force brute). Les tests partent tous de la même adresse : on espace
 // donc chaque connexion d'au moins 13 secondes plutôt que d'affaiblir la règle.
+// L'heure de la dernière connexion est gardée dans un fichier, car Playwright
+// relance un processus pour chaque projet et pour chaque nouvel essai.
 const LOGIN_SPACING_MS = 13_000;
-let lastLoginAt = 0;
+const LAST_LOGIN_FILE = join(tmpdir(), "ai-help-desk-e2e-last-login");
+
+function readLastLogin(): number {
+  try {
+    return Number(readFileSync(LAST_LOGIN_FILE, "utf8")) || 0;
+  } catch {
+    return 0;
+  }
+}
 
 export async function fillLogin(page: Page, account: { email: string; password: string }) {
-  const wait = lastLoginAt + LOGIN_SPACING_MS - Date.now();
+  const wait = readLastLogin() + LOGIN_SPACING_MS - Date.now();
   if (wait > 0) await page.waitForTimeout(wait);
-  lastLoginAt = Date.now();
+  writeFileSync(LAST_LOGIN_FILE, String(Date.now()));
   await page.goto("/login");
   await page.getByLabel("Email").fill(account.email);
   await page.getByLabel("Mot de passe", { exact: true }).fill(account.password);
