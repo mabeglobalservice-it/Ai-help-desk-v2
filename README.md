@@ -256,6 +256,8 @@ Pour l'exiger de tous les administrateurs :
 
 Un admin qui ne l'a pas encore activée est alors envoyé sur la page Sécurité dès sa prochaine action. Téléphone perdu : se connecter avec un code de secours, ou demander à un autre admin le bouton **Réinit. double auth.** dans **Administration → Utilisateurs**. Les comptes de démonstration en lecture seule ne sont pas concernés.
 
+La marche à suivre complète sur Render, étape par étape et avec les captures, est dans [docs/guide-double-authentification.md](docs/guide-double-authentification.md).
+
 ### Limites du tier gratuit à connaître
 
 - **Le Postgres gratuit expire 30 jours après sa création** (puis 14 jours de grâce pour mettre à niveau avant suppression définitive des données) — voir [Render — Deploy for Free](https://render.com/docs/free). Passez le plan du service Postgres à un tier payant avant l'échéance si le déploiement doit durer au-delà d'une démonstration.
