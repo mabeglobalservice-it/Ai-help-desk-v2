@@ -25,6 +25,7 @@ import { RealtimeModule } from './realtime/realtime.module';
 import { TeamsModule } from './teams/teams.module';
 import { TicketsModule } from './tickets/tickets.module';
 import { UsersModule } from './users/users.module';
+import { ErrorAlertsModule } from './error-alerts/error-alerts.module';
 
 @Module({
   imports: [
@@ -70,6 +71,7 @@ import { UsersModule } from './users/users.module';
     // @Throttle sur ces routes. Cette config globale sert de filet de
     // securite par defaut pour toutes les autres routes.
     ThrottlerModule.forRoot([{ name: 'default', ttl: 60_000, limit: 100 }]),
+    ErrorAlertsModule,
     PrismaModule,
     TicketsModule,
     AuthModule,

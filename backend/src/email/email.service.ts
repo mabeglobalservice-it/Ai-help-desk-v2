@@ -144,6 +144,36 @@ export class EmailService {
     }
   }
 
+  // Alerte d'erreur serveur (voir src/error-alerts/). Rend false quand l'envoi
+  // est volontairement désactivé (pas de clé, intégration coupée) ; lève sur
+  // un vrai échec de Resend, que l'appelant consigne sans le propager.
+  async sendAlertEmail(input: {
+    to: string[];
+    subject: string;
+    html: string;
+    text: string;
+  }): Promise<boolean> {
+    if (!this.resend || !(await this.isEnabled())) {
+      this.logger.warn(
+        "Envoi de courriel indisponible : alerte d'erreur non envoyée",
+      );
+      return false;
+    }
+    const { error } = await this.resend.emails.send({
+      from: this.fromAddress(),
+      to: input.to,
+      subject: input.subject,
+      html: input.html,
+      text: input.text,
+    });
+    if (error) {
+      throw new Error(
+        `Échec de l'envoi de l'alerte d'erreur : ${error.message}`,
+      );
+    }
+    return true;
+  }
+
   // docs/11-documentation-api.md §12 (GET/PATCH /admin/settings) : nom
   // d'organisation utilisé pour le branding des emails de notification.
   // Repli sur la valeur par défaut si la table n'a pas encore été seedée

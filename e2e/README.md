@@ -7,6 +7,7 @@ Ces tests ouvrent un vrai navigateur (Chromium) et refont, comme une personne, l
 | `tests/connexion.spec.ts` | Message clair sur un mauvais mot de passe, bouton œil du mot de passe, connexion admin puis déconnexion |
 | `tests/tickets.spec.ts` | Un employé crée un billet (titre, description, catégorie, priorité) et le retrouve dans sa liste |
 | `tests/tableaux-de-bord.spec.ts` | Chaque rôle arrive sur le bon écran : admin et superviseur sur le tableau de bord, technicien sur sa file, employé sur ses demandes ; le tableau de bord reste fermé à l'employé |
+| `captures/alertes.spec.ts` | Capture d'un exemple de courriel d'alerte d'erreur (seulement avec `E2E_CAPTURES=1`) |
 | `captures/etape-5.spec.ts` | Captures d'écran de la double authentification pour la vidéo de l'étape 5 (seulement avec `E2E_CAPTURES=1`) |
 
 ## Dans GitHub Actions
