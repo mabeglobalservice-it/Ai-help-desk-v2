@@ -2,6 +2,8 @@ import {
   Body,
   Controller,
   Get,
+  HttpCode,
+  HttpStatus,
   Param,
   Patch,
   Post,
@@ -14,6 +16,7 @@ import { DenyReadOnly } from '../auth/decorators/read-only.decorator';
 import { Roles } from '../auth/decorators/roles.decorator';
 import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard';
 import { RolesGuard } from '../auth/guards/roles.guard';
+import { MfaService } from '../auth/mfa.service';
 import { Role } from '../../generated/prisma/client';
 import { UsersService } from './users.service';
 import { CreateUserDto } from './dto/create-user.dto';
@@ -26,7 +29,10 @@ import { UpdateSpecialtiesDto } from './dto/update-specialties.dto';
 @DenyReadOnly()
 @Controller('users')
 export class UsersController {
-  constructor(private readonly usersService: UsersService) {}
+  constructor(
+    private readonly usersService: UsersService,
+    private readonly mfaService: MfaService,
+  ) {}
 
   @ApiOperation({
     summary: 'Créer un utilisateur',
@@ -91,5 +97,18 @@ export class UsersController {
       dto.categoryIds,
       requester.userId,
     );
+  }
+
+  @ApiOperation({
+    summary: "Remettre à zéro la double authentification d'un utilisateur",
+    description:
+      'Réservé au rôle ADMIN. Pour un téléphone perdu sans code de secours : la personne est déconnectée et réactive la double authentification.',
+  })
+  @Roles(Role.ADMIN)
+  @HttpCode(HttpStatus.OK)
+  @Post(':id/mfa/reset')
+  resetMfa(@Param('id') id: string, @Req() req: Request) {
+    const requester = req.user as { userId: string };
+    return this.mfaService.adminReset(id, requester.userId);
   }
 }

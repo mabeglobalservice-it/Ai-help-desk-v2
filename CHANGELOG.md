@@ -2,6 +2,41 @@
 
 Les changements notables d'AI Help Desk sont listés ici, du plus récent au plus ancien.
 
+## [Non publié] — Étape 5 : double authentification pour les admins (15 décembre 2026)
+
+### Ajouté
+- **Tous les comptes** : nouvelle page **Sécurité** (menu Mon compte). On y active la double authentification avec une application d'authentification (Microsoft Authenticator, Google Authenticator ou une autre) : la page affiche une clé à saisir dans l'application, ou un lien qui l'ouvre directement sur le téléphone, puis demande le code à 6 chiffres pour confirmer.
+- **Codes de secours** : à l'activation, 10 codes à usage unique (format `XXXX-XXXX`) s'affichent une seule fois, avec les boutons Copier et Télécharger. Ils servent si le téléphone est perdu. On peut en générer de nouveaux depuis la page Sécurité ; les anciens cessent alors de fonctionner.
+- **Connexion en deux étapes** : après le bon mot de passe, un compte qui a activé la double authentification doit entrer le code de son application, ou un code de secours. L'étape expire après 5 minutes.
+- **Admin, Configuration** : case **Exiger la double authentification pour les administrateurs**. Une fois cochée, un admin qui ne l'a pas encore activée est envoyé sur la page Sécurité et ne peut rien faire d'autre tant qu'il ne l'a pas activée. Les autres rôles ne sont pas touchés.
+- **Admin, Utilisateurs** : colonne **Double auth.** et bouton **Réinit. double auth.** pour aider une personne qui a perdu son téléphone. Ses sessions ouvertes sont fermées et elle la réactive à sa prochaine connexion.
+- **Journal des connexions** : trois nouvelles raisons, « Code de double authentification incorrect », « Trop de codes incorrects » et « Connexion avec un code de secours ». Le journal d'audit trace l'activation, la désactivation, l'utilisation d'un code de secours et chaque réinitialisation par un admin.
+- **API** : `POST /auth/login/mfa`, `GET /auth/mfa/status`, `POST /auth/mfa/setup`, `POST /auth/mfa/confirm`, `POST /auth/mfa/recovery-codes`, `POST /auth/mfa/disable`, `POST /users/:id/mfa/reset` (admin).
+
+### Protections
+- La clé de chaque compte est chiffrée en base (AES-256-GCM) : une copie de la base seule ne permet pas de produire des codes. Les codes de secours sont stockés hachés.
+- Un même code à 6 chiffres ne peut pas servir deux fois, même par deux requêtes simultanées.
+- Après 5 codes faux en 15 minutes, le compte refuse les codes pendant un moment, en plus de la limite de 5 essais par minute par adresse IP.
+- Le jeton de la deuxième étape est signé avec une clé à part : il ne peut jamais servir de jeton d'accès.
+
+### Pour ne bloquer personne
+- La case est **décochée par défaut** : après la mise à jour, rien ne change tant qu'un admin ne l'a pas cochée.
+- Seul un admin qui a déjà activé la double authentification sur son propre compte peut cocher la case.
+- Quand elle est exigée, un admin ne peut pas la désactiver sur son compte. Un admin ne peut pas réinitialiser la sienne : il faut un autre admin, ou un code de secours.
+- Les comptes de démonstration en lecture seule ne sont pas concernés : la démo s'ouvre comme avant.
+
+### Configuration
+- `MFA_ENCRYPTION_KEY` (backend, recommandée) : clé de chiffrement des clés de double authentification, au moins 32 caractères aléatoires. Sans elle, la clé est dérivée de `JWT_SECRET`, ce qui fonctionne sans rien changer sur Render ; mais changer `JWT_SECRET` obligerait alors chaque compte à refaire l'activation. Définissez-la avant que les admins activent la double authentification.
+- `MFA_ISSUER` (optionnelle) : nom affiché dans l'application d'authentification. Défaut : `AI Help Desk`.
+- Migration `20261215160000_admin_mfa` : nouvelles colonnes, toutes vides ou à `false` par défaut. Appliquée automatiquement au démarrage du backend.
+
+### Vérifié
+- Backend : 406 tests (dont les vecteurs officiels de la norme RFC 6238 pour les codes à 6 chiffres), compilation, ESLint (0 erreur).
+- Frontend : vérification des types, ESLint (0 erreur, 0 avertissement) et build.
+
+### Pas fait volontairement
+- **Code QR** : la page affiche la clé et un lien vers l'application, sans code QR. Un code QR demande une petite bibliothèque de plus ; à ajouter dans une étape suivante si vous le souhaitez.
+
 ## [Non publié] — Étape 4.5 : réveil gratuit de la démo (12 décembre 2026)
 
 ### Ajouté

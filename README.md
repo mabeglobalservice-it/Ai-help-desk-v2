@@ -41,7 +41,7 @@ Projet portfolio conçu et développé par Boubacar Bella Diallo (Mabe), technic
 - **Assignation automatique** : la catégorie du ticket désigne l'équipe, puis le technicien est choisi selon ses spécialités et sa charge de travail.
 - **Validation humaine obligatoire** : toute action sensible (Active Directory, Intune, scripts) passe par une approbation avant d'être exécutée.
 - **Suivi des SLA** : délais par priorité, alertes en cas de dépassement, rapports exportables en CSV et PDF.
-- **Sécurité** : contrôle d'accès par rôle (RBAC), jetons d'authentification avec rotation, sessions fermées dès qu'un compte change, mot de passe oublié par lien à usage unique, limitation du nombre de requêtes, journal des connexions, compte de démonstration en lecture seule.
+- **Sécurité** : contrôle d'accès par rôle (RBAC), jetons d'authentification avec rotation, sessions fermées dès qu'un compte change, mot de passe oublié par lien à usage unique, double authentification (obligatoire pour les admins sur option), limitation du nombre de requêtes, journal des connexions, compte de démonstration en lecture seule.
 - **IA sous contrôle** : quota de demandes à l'assistant par utilisateur, réglable par l'administrateur, avec un message clair et le formulaire toujours utilisable quand la limite est atteinte.
 
 ## Nouveautés de décembre 2026
@@ -51,6 +51,7 @@ Projet portfolio conçu et développé par Boubacar Bella Diallo (Mabe), technic
 | **1. Sécurité** | « Mot de passe oublié » par lien à usage unique (30 min), sessions fermées après un changement de mot de passe ou une désactivation, pièces jointes vérifiées, conteneur sans `root` |
 | **2. Plus simple pour chaque rôle** | Recherche instantanée dans les tickets (touche **/**), vues rapides selon le rôle, tri par échéance, écran « Connexion au serveur… » pendant le réveil |
 | **3. Un espace par rôle** | « Mon espace » (employé), « Ma journée » (technicien), ligne « À traiter maintenant » (superviseur, admin) |
+| **5. Double authentification** | Code d'une application d'authentification à chaque connexion, codes de secours, option pour l'exiger de tous les admins, réinitialisation par un autre admin |
 | **4. Vers la qualité production** | Bouton pour afficher le mot de passe, quota d'IA par utilisateur, journal des connexions avec alerte après 5 échecs, Node 22 et dépendances à jour (334 tests backend, 0 vulnérabilité connue en production), démo gardée éveillée en semaine |
 
 Le détail de chaque étape est dans le [journal des modifications](CHANGELOG.md).
@@ -142,6 +143,8 @@ cp .env.example .env
 | `TRUST_PROXY_HOPS` | Nombre de proxys devant le backend, pour lire la vraie adresse IP du visiteur (limitation du nombre de requêtes). Défaut : 2 en production, 0 en local |
 | `LOGIN_EVENTS_RETENTION_DAYS` | Nombre de jours de conservation du journal des connexions (adresses IP et navigateurs compris), purgé chaque nuit. Défaut : 90 |
 | `DEMO_STAFF_LOGIN_ENABLED` | `true` réactive la connexion des comptes de démonstration du personnel (`@demo.example` qui ne sont pas en lecture seule). Désactivée par défaut : seul le compte visiteur peut se connecter |
+| `MFA_ENCRYPTION_KEY` | Recommandée. Clé de chiffrement des clés de double authentification (au moins 32 caractères aléatoires, même commande que `JWT_SECRET`). Absente : dérivée de `JWT_SECRET`, et changer `JWT_SECRET` obligerait alors à refaire l'activation. À définir avant les premières activations |
+| `MFA_ISSUER` | Optionnelle. Nom affiché dans l'application d'authentification. Défaut : `AI Help Desk` |
 | `REDIS_URL` | Connexion Redis pour la file BullMQ `notifications-delivery` (envoi asynchrone des notifications). Par défaut `redis://localhost:6379`. Optionnelle : Redis indisponible → repli automatique sur l'envoi synchrone (voir `backend/src/notifications-delivery/`) |
 
 **Frontend** (`frontend/.env.local`, à partir de `frontend/.env.local.example`) :
@@ -211,6 +214,7 @@ Cette section est **distincte** des instructions de développement local plus ha
 | `VOYAGE_API_KEY` | backend | Optionnelle (RAG) — repli local RM-05 si absente |
 | `TEAMS_WEBHOOK_URL` / `SLACK_WEBHOOK_URL` | backend | Optionnelles |
 | `EMAIL_FROM` | backend | Optionnelle — requise pour que « Mot de passe oublié » envoie à tous les utilisateurs (domaine vérifié chez Resend) |
+| `MFA_ENCRYPTION_KEY` | backend | Recommandée — voir la table des variables d'environnement plus haut |
 | `TRUST_PROXY_HOPS` | backend | Optionnelle — défaut 2 ; essayez 3 si tous les visiteurs se retrouvent bloqués ensemble par la limitation du nombre de requêtes |
 
 `FRONTEND_URL` (backend, CORS) et `NEXT_PUBLIC_API_URL` (frontend) sont tous les deux câblés automatiquement (`fromService`/`RENDER_EXTERNAL_URL` dans `render.yaml`) sur l'URL publique réelle de l'autre service — aucune saisie manuelle nécessaire, y compris au tout premier déploiement. (Historique : `FRONTEND_URL` exigeait autrefois une étape manuelle après coup ; ça causait un blocage CORS silencieux — "Impossible de se connecter" côté frontend — tant qu'elle n'était pas reportée à la main. Corrigé en l'auto-branchant comme `NEXT_PUBLIC_API_URL`.)
@@ -238,6 +242,18 @@ Le lien « Mot de passe oublié ? » de la page de connexion envoie un courriel 
 - **Avec un service de courriel** (`RESEND_API_KEY` et `EMAIL_FROM` sur un domaine vérifié) : l'utilisateur se débrouille seul.
 - **Sans service de courriel** : la page invite l'utilisateur à contacter l'administrateur, qui définit un nouveau mot de passe depuis **Administration → Utilisateurs**. Ce changement ferme aussi toutes les sessions du compte.
 - Les comptes en lecture seule et les comptes de démonstration ne peuvent pas être réinitialisés.
+
+### Double authentification
+
+Chaque compte peut l'activer depuis **Mon compte → Sécurité** avec une application d'authentification (Microsoft Authenticator, Google Authenticator…). La page affiche une clé à saisir dans l'application, demande le code à 6 chiffres pour confirmer, puis donne 10 codes de secours à usage unique, à garder à l'abri.
+
+Pour l'exiger de tous les administrateurs :
+
+1. Définissez `MFA_ENCRYPTION_KEY` sur le backend (recommandé, voir plus haut).
+2. Activez la double authentification sur votre propre compte admin (page Sécurité).
+3. Cochez **Exiger la double authentification pour les administrateurs** dans **Administration → Configuration**.
+
+Un admin qui ne l'a pas encore activée est alors envoyé sur la page Sécurité dès sa prochaine action. Téléphone perdu : se connecter avec un code de secours, ou demander à un autre admin le bouton **Réinit. double auth.** dans **Administration → Utilisateurs**. Les comptes de démonstration en lecture seule ne sont pas concernés.
 
 ### Limites du tier gratuit à connaître
 

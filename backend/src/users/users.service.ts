@@ -25,6 +25,9 @@ const USER_SELECT = {
   team: true,
   isActive: true,
   canApproveAutomations: true,
+  // Étape 5 : date d'activation de la double authentification (jamais la
+  // clé ni les codes de secours).
+  mfaEnabledAt: true,
   createdAt: true,
   // docs/06-cas-utilisation.md UC-031 étape 3 : spécialités du technicien,
   // indépendantes de l'équipe (teamId ci-dessus).

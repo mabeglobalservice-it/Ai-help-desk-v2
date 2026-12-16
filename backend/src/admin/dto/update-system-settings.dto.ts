@@ -1,5 +1,6 @@
 import { ApiPropertyOptional } from '@nestjs/swagger';
 import {
+  IsBoolean,
   IsInt,
   IsOptional,
   IsString,
@@ -41,4 +42,13 @@ export class UpdateSystemSettingsDto {
   @Min(0)
   @Max(1000)
   aiDailyQuotaPerUser?: number;
+
+  @ApiPropertyOptional({
+    example: true,
+    description:
+      "Exiger la double authentification pour tous les admins. Ne peut être activé que par un admin qui l'a déjà activée sur son propre compte.",
+  })
+  @IsOptional()
+  @IsBoolean()
+  requireAdminMfa?: boolean;
 }

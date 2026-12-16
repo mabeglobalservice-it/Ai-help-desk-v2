@@ -38,6 +38,17 @@ model User {
   // auth/strategies/jwt.strategy.ts), en plus de la révocation des refresh
   // tokens.
   passwordChangedAt     DateTime?   @map("password_changed_at")
+  // Étape 5 : double authentification (codes à 6 chiffres d'une application
+  // d'authentification, norme TOTP). Les deux clés sont chiffrées (AES-256-GCM,
+  // voir auth/mfa-crypto.ts) et ne sont jamais renvoyées par l'API. Les codes
+  // de secours ne sont stockés que sous forme de hash SHA-256, et chacun ne
+  // sert qu'une fois.
+  mfaSecret             String?     @map("mfa_secret")
+  mfaPendingSecret      String?     @map("mfa_pending_secret")
+  mfaEnabledAt          DateTime?   @map("mfa_enabled_at")
+  mfaRecoveryCodes      String[]    @default([]) @map("mfa_recovery_codes")
+  // Dernier pas de 30 s accepté : un même code ne peut pas resservir.
+  mfaLastUsedStep       Int?        @map("mfa_last_used_step")
   createdAt             DateTime    @default(now()) @map("created_at")
 
   ticketsAsEmployee         Ticket[]              @relation("EmployeeTickets")
@@ -884,6 +895,9 @@ model SystemSettings {
   // Quota d'IA par utilisateur : nombre maximal d'appels réels au fournisseur
   // IA (réponses facturées) sur 24 heures glissantes. 0 = illimité.
   aiDailyQuotaPerUser Int     @default(30) @map("ai_daily_quota_per_user")
+  // Étape 5 : quand c'est activé, un admin sans double authentification ne
+  // peut plus rien faire d'autre que l'activer (voir auth/guards/jwt-auth.guard.ts).
+  requireAdminMfa    Boolean  @default(false) @map("require_admin_mfa")
   updatedAt          DateTime @updatedAt @map("updated_at")
 
   @@map("system_settings")
@@ -937,4 +951,7 @@ enum LoginEventReason {
   ACCOUNT_DISABLED
   NO_PASSWORD
   DEMO_LOGIN_BLOCKED
+  WRONG_MFA_CODE
+  MFA_TOO_MANY_ATTEMPTS
+  SUCCESS_RECOVERY_CODE
 }

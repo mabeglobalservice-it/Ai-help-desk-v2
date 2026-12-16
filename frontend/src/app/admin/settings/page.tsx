@@ -40,6 +40,7 @@ export default function AdminSettingsPage() {
   const [organizationName, setOrganizationName] = useState("");
   const [maxClarifyingTurns, setMaxClarifyingTurns] = useState("");
   const [aiDailyQuota, setAiDailyQuota] = useState("");
+  const [requireAdminMfa, setRequireAdminMfa] = useState(false);
   const [settingsError, setSettingsError] = useState<string | null>(null);
   const [isSavingSettings, setIsSavingSettings] = useState(false);
   const [settingsSaved, setSettingsSaved] = useState(false);
@@ -57,6 +58,7 @@ export default function AdminSettingsPage() {
           setOrganizationName(settingsData.organizationName);
           setMaxClarifyingTurns(String(settingsData.maxClarifyingTurns));
           setAiDailyQuota(String(settingsData.aiDailyQuotaPerUser));
+          setRequireAdminMfa(Boolean(settingsData.requireAdminMfa));
           setIntegrations(integrationsData);
           setLoadError(null);
         })
@@ -106,6 +108,7 @@ export default function AdminSettingsPage() {
         organizationName: organizationName.trim(),
         maxClarifyingTurns: turns,
         aiDailyQuotaPerUser: quota,
+        requireAdminMfa,
       });
       setSettings(updated);
       setSettingsSaved(true);
@@ -226,6 +229,28 @@ export default function AdminSettingsPage() {
                       Nombre maximal de demandes à l&apos;assistant IA par personne sur
                       24 heures glissantes. Au-delà, la personne voit un message clair
                       et peut remplir le formulaire elle-même. 0 = illimité.
+                    </p>
+                  </div>
+                  <div className="space-y-2">
+                    <label className="flex items-center gap-2 text-sm font-medium">
+                      <input
+                        type="checkbox"
+                        className="size-4"
+                        checked={requireAdminMfa}
+                        onChange={(e) => setRequireAdminMfa(e.target.checked)}
+                        aria-describedby="require-admin-mfa-help"
+                      />
+                      Exiger la double authentification pour les administrateurs
+                    </label>
+                    <p
+                      id="require-admin-mfa-help"
+                      className="text-xs text-muted-foreground"
+                    >
+                      Un administrateur qui ne l&apos;a pas encore activée est
+                      renvoyé sur la page Sécurité à sa prochaine action.
+                      Activez-la d&apos;abord sur votre propre compte (menu Mon
+                      compte, Sécurité). Les comptes de démonstration ne sont
+                      pas concernés.
                     </p>
                   </div>
                   {settingsError ? (
