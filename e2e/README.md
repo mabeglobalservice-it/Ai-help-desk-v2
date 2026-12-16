@@ -14,7 +14,7 @@ Ces tests ouvrent un vrai navigateur (Chromium) et refont, comme une personne, l
 Le workflow **Browser tests (Playwright)** (`.github/workflows/e2e.yml`) tourne à chaque pull request et à chaque passage sur `master`. Il démarre le backend et le frontend sur une base Postgres **jetable**, créée pour le job puis détruite : la démo Render et sa base ne sont jamais touchées. Aucun compte externe n'est nécessaire, et aucune IA n'est appelée (pas de clé Anthropic).
 
 - En cas d'échec, l'artefact **playwright-report** contient le rapport, avec une capture et une trace de chaque test raté.
-- Sur `master`, ou en lançant le workflow à la main avec la case **captures** cochée, l'artefact **captures-etape-5** contient les captures de la vidéo.
+- À chaque exécution, l'artefact **captures-etape-5** contient les captures de la vidéo (gardées 30 jours).
 
 ## En local
 

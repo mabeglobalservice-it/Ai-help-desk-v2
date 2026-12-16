@@ -12,11 +12,6 @@ on:
   pull_request:
     branches: [master]
   workflow_dispatch:
-    inputs:
-      captures:
-        description: "Produire aussi les captures d'écran de l'étape 5 (vidéo)"
-        type: boolean
-        default: false
 
 concurrency:
   group: e2e-${{ github.ref }}
@@ -65,8 +60,9 @@ jobs:
       E2E_ADMIN_PASSWORD: ci-only-Admin-e2e-2026
       E2E_DEMO_PASSWORD: ci-only-Demo-e2e-2026
       E2E_BASE_URL: http://localhost:3002
-      # Captures : à chaque passage sur master, ou à la demande.
-      E2E_CAPTURES: ${{ (github.event_name == 'push' || inputs.captures) && '1' || '' }}
+      # Captures d'écran de l'étape 5, gardées 30 jours dans l'artefact
+      # captures-etape-5 (compte admin jetable, clé et codes floutés).
+      E2E_CAPTURES: "1"
 
     steps:
       - uses: actions/checkout@v4

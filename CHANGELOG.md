@@ -7,7 +7,7 @@ Les changements notables d'AI Help Desk sont listés ici, du plus récent au plu
 ### Ajouté
 - **Tests du navigateur (Playwright)**, dans un nouveau dossier `e2e/`. Un vrai navigateur refait les parcours clés : connexion (mauvais mot de passe, bouton œil, déconnexion), création d'un billet par un employé, et l'écran d'arrivée de chaque rôle (admin, superviseur, technicien, employé), y compris le tableau de bord fermé à l'employé.
 - **Workflow GitHub Actions « Browser tests (Playwright) »** : il tourne à chaque pull request et à chaque passage sur `master`, sur une base Postgres jetable créée pour le job. La démo Render et sa base ne sont jamais touchées, et rien n'est payé : ni compte externe ni appel à une IA.
-- **Captures d'écran automatiques de la double authentification** (page Sécurité, code QR, codes de secours, option « Exiger », connexion avec le code) pour la vidéo de l'étape 5. Elles sont produites sur `master`, ou à la demande, dans l'artefact `captures-etape-5`. Elles viennent d'un compte admin jetable, et la clé texte et les codes de secours sont floutés à l'image.
+- **Captures d'écran automatiques de la double authentification** (page Sécurité, code QR, codes de secours, option « Exiger », connexion avec le code) pour la vidéo de l'étape 5. Elles sont produites à chaque exécution, dans l'artefact `captures-etape-5`. Elles viennent d'un compte admin jetable, et la clé texte et les codes de secours sont floutés à l'image.
 
 ## [Non publié] — Étape 5 : double authentification pour les admins (15 décembre 2026)
 
