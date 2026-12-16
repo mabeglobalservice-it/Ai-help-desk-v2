@@ -1,0 +1,146 @@
+name: Browser tests (Playwright)
+
+# Tests automatisés du navigateur sur les parcours clés : connexion, création
+# de billet, tableaux de bord par rôle. L'application tourne ici sur une base
+# Postgres jetable (service GitHub Actions) : la démo Render et sa base ne sont
+# jamais touchées. Les mots de passe ci-dessous ne servent qu'à cette base
+# jetable, détruite à la fin du job.
+
+on:
+  push:
+    branches: [master]
+  pull_request:
+    branches: [master]
+  workflow_dispatch:
+    inputs:
+      captures:
+        description: "Produire aussi les captures d'écran de l'étape 5 (vidéo)"
+        type: boolean
+        default: false
+
+concurrency:
+  group: e2e-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  e2e:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+
+    services:
+      postgres:
+        image: postgres:16-alpine
+        env:
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: postgres
+          POSTGRES_DB: ai_help_desk
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 5
+      redis:
+        image: redis:7
+        ports:
+          - 6379:6379
+        options: >-
+          --health-cmd "redis-cli ping"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 5
+
+    env:
+      DATABASE_URL: postgresql://postgres:postgres@localhost:5432/ai_help_desk?schema=public
+      REDIS_URL: redis://localhost:6379
+      JWT_SECRET: ci-only-secret-not-used-in-production
+      JWT_EXPIRES_IN: 1h
+      REFRESH_TOKEN_EXPIRES_IN_DAYS: "30"
+      FRONTEND_URL: http://localhost:3002
+      # Pas de clé Anthropic : l'application reste en mode dégradé, sans
+      # aucun appel réseau vers une IA. Pas de RESEND_API_KEY non plus.
+      DEMO_STAFF_LOGIN_ENABLED: "true"
+      E2E_ADMIN_EMAIL: admin@demo.example
+      E2E_ADMIN_PASSWORD: ci-only-Admin-e2e-2026
+      E2E_DEMO_PASSWORD: ci-only-Demo-e2e-2026
+      E2E_BASE_URL: http://localhost:3002
+      # Captures : à chaque passage sur master, ou à la demande.
+      E2E_CAPTURES: ${{ (github.event_name == 'push' || inputs.captures) && '1' || '' }}
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+
+      - name: Backend - installer, migrer, semer
+        working-directory: backend
+        run: |
+          npm ci
+          npx prisma migrate deploy
+          npm run prisma:seed
+          ADMIN_EMAIL="$E2E_ADMIN_EMAIL" ADMIN_PASSWORD="$E2E_ADMIN_PASSWORD" ADMIN_DISPLAY_NAME="Admin Démo" npm run create-admin
+          DEMO_PASSWORD="$E2E_DEMO_PASSWORD" npm run seed:demo
+          npm run build
+
+      - name: Backend - démarrer
+        working-directory: backend
+        run: |
+          PORT=3000 nohup node dist/src/main > ../backend.log 2>&1 &
+          for i in $(seq 1 60); do
+            code=$(curl -s -o /dev/null -w "%{http_code}" http://localhost:3000/api/v1/auth/me || true)
+            [ "$code" = "401" ] && echo "Backend prêt" && exit 0
+            sleep 2
+          done
+          echo "Le backend n'a pas démarré" && cat ../backend.log && exit 1
+
+      - name: Frontend - construire et démarrer
+        working-directory: frontend
+        env:
+          NEXT_PUBLIC_API_URL: http://localhost:3000
+        run: |
+          npm ci
+          npm run build
+          nohup npx next start -p 3002 > ../frontend.log 2>&1 &
+          for i in $(seq 1 60); do
+            code=$(curl -s -o /dev/null -w "%{http_code}" http://localhost:3002/login || true)
+            [ "$code" = "200" ] && echo "Frontend prêt" && exit 0
+            sleep 2
+          done
+          echo "Le frontend n'a pas démarré" && cat ../frontend.log && exit 1
+
+      - name: Playwright - installer Chromium
+        working-directory: e2e
+        run: |
+          npm ci
+          npx playwright install --with-deps chromium
+
+      - name: Playwright - lancer les tests
+        working-directory: e2e
+        run: npx playwright test
+
+      - name: Rapport Playwright
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: playwright-report
+          path: e2e/playwright-report/
+          retention-days: 14
+          if-no-files-found: ignore
+
+      - name: Captures de l'étape 5
+        if: always() && env.E2E_CAPTURES == '1'
+        uses: actions/upload-artifact@v4
+        with:
+          name: captures-etape-5
+          path: e2e/captures-etape-5/
+          retention-days: 30
+          if-no-files-found: ignore
+
+      - name: Journaux de l'application en cas d'échec
+        if: failure()
+        run: |
+          echo "--- backend ---"; tail -n 80 backend.log || true
+          echo "--- frontend ---"; tail -n 40 frontend.log || true

@@ -78,6 +78,7 @@ Les sections suivantes s'adressent aux développeurs qui veulent installer, test
 ai-help-desk-v2/
 ├── backend/    NestJS + TypeScript + Prisma
 ├── frontend/   Next.js + TypeScript + Tailwind CSS + Shadcn UI
+├── e2e/        Tests automatisés du navigateur (Playwright)
 ├── docs/       Documentation du projet
 ├── docker-compose.yml
 ├── .gitignore
@@ -272,6 +273,7 @@ Le backend a trois familles de tests, avec des implications très différentes e
 | `npm test` (dans `backend/`) | Tests unitaires (`src/**/*.spec.ts`) | **Non** |
 | `npm run test:e2e` (dans `backend/`) | Tests end-to-end (`test/*.e2e-spec.ts`), contre un vrai PostgreSQL | **Non** |
 | `npm run test:integration:live` (dans `backend/`) | Suite `test/live/*.e2e-spec.ts` — 3 tests de fumée | **Oui, volontairement** |
+| `npx playwright test` (dans `e2e/`) | Tests du navigateur sur les parcours clés (connexion, création de billet, tableaux de bord par rôle), lancés dans GitHub Actions sur une base jetable. Voir [e2e/README.md](e2e/README.md) | **Non** |
 
 ### Pourquoi cette distinction
 
