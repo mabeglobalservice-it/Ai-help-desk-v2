@@ -3,6 +3,7 @@
 import { type FormEvent, useCallback, useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
+import QRCode from "qrcode";
 import {
   ApiError,
   confirmMfaSetup,
@@ -66,6 +67,39 @@ function CodeInput({
       className="max-w-40 font-mono tracking-widest"
       value={value}
       onChange={(event) => onChange(onlyDigits(event.target.value))}
+    />
+  );
+}
+
+// Code QR dessiné dans le navigateur à partir du lien otpauth:// : la clé
+// ne quitte jamais la page (aucun service externe).
+function OtpauthQrCode({ uri }: { uri: string }) {
+  const [dataUrl, setDataUrl] = useState<string | null>(null);
+
+  useEffect(() => {
+    let cancelled = false;
+    QRCode.toDataURL(uri, { margin: 2, width: 208, errorCorrectionLevel: "M" })
+      .then((url) => {
+        if (!cancelled) setDataUrl(url);
+      })
+      .catch(() => {
+        // Sans code QR, la clé et le lien restent affichés.
+        if (!cancelled) setDataUrl(null);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [uri]);
+
+  if (!dataUrl) return null;
+  return (
+    // eslint-disable-next-line @next/next/no-img-element -- image générée localement (data URL), rien à optimiser
+    <img
+      src={dataUrl}
+      width={208}
+      height={208}
+      alt="Code QR à scanner avec l'application d'authentification"
+      className="rounded-md border border-border bg-white p-1"
     />
   );
 }
@@ -366,8 +400,8 @@ export default function SecurityPage() {
                     une autre).
                   </li>
                   <li>
-                    Ajoutez-y AI Help Desk avec la clé affichée à l&apos;étape
-                    suivante.
+                    Ajoutez-y AI Help Desk en scannant le code QR affiché à
+                    l&apos;étape suivante.
                   </li>
                   <li>Entrez le code à 6 chiffres pour confirmer.</li>
                 </ol>
@@ -387,8 +421,13 @@ export default function SecurityPage() {
                 <div className="space-y-2 text-sm">
                   <p>
                     Dans l&apos;application, choisissez{" "}
-                    <strong>Ajouter un compte</strong> puis{" "}
-                    <strong>Saisir une clé</strong>, et entrez cette clé :
+                    <strong>Ajouter un compte</strong>, puis scannez ce code QR
+                    :
+                  </p>
+                  <OtpauthQrCode uri={setup.otpauthUri} />
+                  <p>
+                    Pas de caméra ? Choisissez plutôt{" "}
+                    <strong>Saisir une clé</strong> et entrez celle-ci :
                   </p>
                   <p
                     className="select-all rounded-md border border-border bg-muted/40 px-3 py-2 font-mono text-base tracking-wider"
