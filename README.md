@@ -245,7 +245,7 @@ Le lien « Mot de passe oublié ? » de la page de connexion envoie un courriel 
 
 ### Double authentification
 
-Chaque compte peut l'activer depuis **Mon compte → Sécurité** avec une application d'authentification (Microsoft Authenticator, Google Authenticator…). La page affiche une clé à saisir dans l'application, demande le code à 6 chiffres pour confirmer, puis donne 10 codes de secours à usage unique, à garder à l'abri.
+Chaque compte peut l'activer depuis **Mon compte → Sécurité** avec une application d'authentification (Microsoft Authenticator, Google Authenticator…). La page affiche un code QR à scanner (ou une clé à saisir à la main), demande le code à 6 chiffres pour confirmer, puis donne 10 codes de secours à usage unique, à garder à l'abri.
 
 Pour l'exiger de tous les administrateurs :
 

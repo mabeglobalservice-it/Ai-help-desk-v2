@@ -5,7 +5,7 @@ Les changements notables d'AI Help Desk sont listés ici, du plus récent au plu
 ## [Non publié] — Étape 5 : double authentification pour les admins (15 décembre 2026)
 
 ### Ajouté
-- **Tous les comptes** : nouvelle page **Sécurité** (menu Mon compte). On y active la double authentification avec une application d'authentification (Microsoft Authenticator, Google Authenticator ou une autre) : la page affiche une clé à saisir dans l'application, ou un lien qui l'ouvre directement sur le téléphone, puis demande le code à 6 chiffres pour confirmer.
+- **Tous les comptes** : nouvelle page **Sécurité** (menu Mon compte). On y active la double authentification avec une application d'authentification (Microsoft Authenticator, Google Authenticator ou une autre) : la page affiche un **code QR** à scanner avec l'application, avec, en solution de rechange, la clé à saisir à la main et un lien qui ouvre l'application sur le téléphone. Elle demande ensuite le code à 6 chiffres pour confirmer. Le code QR est dessiné dans le navigateur (bibliothèque `qrcode`) : la clé ne passe par aucun service externe.
 - **Codes de secours** : à l'activation, 10 codes à usage unique (format `XXXX-XXXX`) s'affichent une seule fois, avec les boutons Copier et Télécharger. Ils servent si le téléphone est perdu. On peut en générer de nouveaux depuis la page Sécurité ; les anciens cessent alors de fonctionner.
 - **Connexion en deux étapes** : après le bon mot de passe, un compte qui a activé la double authentification doit entrer le code de son application, ou un code de secours. L'étape expire après 5 minutes.
 - **Admin, Configuration** : case **Exiger la double authentification pour les administrateurs**. Une fois cochée, un admin qui ne l'a pas encore activée est envoyé sur la page Sécurité et ne peut rien faire d'autre tant qu'il ne l'a pas activée. Les autres rôles ne sont pas touchés.
@@ -33,9 +33,6 @@ Les changements notables d'AI Help Desk sont listés ici, du plus récent au plu
 ### Vérifié
 - Backend : 406 tests (dont les vecteurs officiels de la norme RFC 6238 pour les codes à 6 chiffres), compilation, ESLint (0 erreur).
 - Frontend : vérification des types, ESLint (0 erreur, 0 avertissement) et build.
-
-### Pas fait volontairement
-- **Code QR** : la page affiche la clé et un lien vers l'application, sans code QR. Un code QR demande une petite bibliothèque de plus ; à ajouter dans une étape suivante si vous le souhaitez.
 
 ## [Non publié] — Étape 4.5 : réveil gratuit de la démo (12 décembre 2026)
 
