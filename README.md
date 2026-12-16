@@ -78,6 +78,7 @@ Les sections suivantes s'adressent aux développeurs qui veulent installer, test
 ai-help-desk-v2/
 ├── backend/    NestJS + TypeScript + Prisma
 ├── frontend/   Next.js + TypeScript + Tailwind CSS + Shadcn UI
+├── e2e/        Tests automatisés du navigateur (Playwright)
 ├── docs/       Documentation du projet
 ├── docker-compose.yml
 ├── .gitignore
@@ -255,6 +256,8 @@ Pour l'exiger de tous les administrateurs :
 
 Un admin qui ne l'a pas encore activée est alors envoyé sur la page Sécurité dès sa prochaine action. Téléphone perdu : se connecter avec un code de secours, ou demander à un autre admin le bouton **Réinit. double auth.** dans **Administration → Utilisateurs**. Les comptes de démonstration en lecture seule ne sont pas concernés.
 
+La marche à suivre complète sur Render, étape par étape et avec les captures, est dans [docs/guide-double-authentification.md](docs/guide-double-authentification.md).
+
 ### Limites du tier gratuit à connaître
 
 - **Le Postgres gratuit expire 30 jours après sa création** (puis 14 jours de grâce pour mettre à niveau avant suppression définitive des données) — voir [Render — Deploy for Free](https://render.com/docs/free). Passez le plan du service Postgres à un tier payant avant l'échéance si le déploiement doit durer au-delà d'une démonstration.
@@ -272,6 +275,7 @@ Le backend a trois familles de tests, avec des implications très différentes e
 | `npm test` (dans `backend/`) | Tests unitaires (`src/**/*.spec.ts`) | **Non** |
 | `npm run test:e2e` (dans `backend/`) | Tests end-to-end (`test/*.e2e-spec.ts`), contre un vrai PostgreSQL | **Non** |
 | `npm run test:integration:live` (dans `backend/`) | Suite `test/live/*.e2e-spec.ts` — 3 tests de fumée | **Oui, volontairement** |
+| `npx playwright test` (dans `e2e/`) | Tests du navigateur sur les parcours clés (connexion, création de billet, tableaux de bord par rôle), lancés dans GitHub Actions sur une base jetable. Voir [e2e/README.md](e2e/README.md) | **Non** |
 
 ### Pourquoi cette distinction
 
