@@ -36,7 +36,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 10
     env:
-      BACKEND_URL: ${{ vars.DEMO_BACKEND_URL || 'https://ai-help-desk-backend.onrender.com' }}
+      BACKEND_URL: ${{ vars.DEMO_BACKEND_URL || 'https://ai-help-desk-backend-32r3.onrender.com' }}
       FRONTEND_URL: ${{ vars.DEMO_FRONTEND_URL || 'https://ai-help-desk-frontend.onrender.com' }}
       GH_TOKEN: ${{ github.token }}
       ISSUE_TITLE: "Démo injoignable"

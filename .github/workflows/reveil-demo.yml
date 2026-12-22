@@ -1,75 +1,131 @@
 name: Réveil de la démo
 
-# Étape 4.5 : garde la démo gratuite de Render éveillée pendant les heures
-# où un recruteur ou un client risque de l'ouvrir, sans forfait payant.
+# Garde la démo gratuite de Render éveillée pendant les heures où un recruteur
+# ou un client risque de l'ouvrir, sans forfait payant ni compte externe.
 #
 # Sur le forfait gratuit, Render endort un service web après 15 minutes sans
-# visite, et le réveil prend environ une minute. Ce workflow appelle le
-# backend et le frontend toutes les 10 minutes pour qu'ils restent prêts.
+# visite, et le réveil prend environ une minute.
 #
-# Pourquoi seulement en semaine, de 8 h à 20 h (heure de Montréal) :
-# Render donne 750 heures gratuites par mois pour tout l'espace de travail.
-# Garder les deux services éveillés jour et nuit en demanderait environ
-# 1 490 : Render suspendrait alors la démo jusqu'au mois suivant. Sur cette
-# plage, les deux services consomment environ 550 heures, ce qui laisse de la
-# marge pour les visites du soir et de la fin de semaine (la démo se réveille
-# alors en une minute, comme avant).
+# Correctif du 21 décembre 2026 (deux problèmes constatés dans l'historique
+# des exécutions) :
+# 1. Mauvaise adresse : l'adresse par défaut du backend
+#    (ai-help-desk-backend.onrender.com, sans suffixe) est le service de
+#    quelqu'un d'autre. Elle répondait 404, et le vrai backend
+#    (ai-help-desk-backend-32r3.onrender.com, l'adresse que donne Render à
+#    chaque déploiement) n'était jamais réveillé.
+# 2. GitHub saute la plupart des horaires planifiés trop fréquents : sur
+#    l'horaire « toutes les 10 minutes », il n'a lancé que 2 à 4 exécutions
+#    par jour du 15 au 21 décembre, au lieu de 70.
 #
-# Les horaires cron de GitHub sont en UTC. 8 h à 20 h à Montréal correspond
-# à 13 h à 1 h UTC en hiver (UTC-5). En été (UTC-4), la plage glisse d'une
-# heure : 9 h à 21 h. GitHub peut aussi retarder une exécution planifiée de
-# quelques minutes ; l'intervalle de 10 minutes laisse cette marge avant les
-# 15 minutes de Render.
+# Nouvelle méthode : chaque exécution reste ouverte et appelle la démo toutes
+# les 9 minutes jusqu'à la fin de la plage (20 h à Montréal) ou pendant
+# 5 h 45 au plus. Plusieurs déclenchements par jour se relaient : si GitHub
+# en saute un, le suivant reprend. Quand une exécution tourne déjà, les autres
+# s'arrêtent tout de suite (pas de doublon), sauf dans la dernière heure
+# d'une exécution, pour que la suivante prenne le relais sans trou.
+# Le dépôt est public : les minutes GitHub Actions sont gratuites.
 #
-# Pour changer les adresses sans toucher à ce fichier : variables de dépôt
+# Plage : lundi à vendredi, 8 h à 20 h (heure de Montréal). Render donne
+# 750 heures gratuites par mois pour tout l'espace de travail ; garder les deux
+# services éveillés jour et nuit en demanderait environ 1 490 et Render
+# suspendrait la démo jusqu'au mois suivant. Sur cette plage, comptez environ
+# 530 heures. Les horaires cron de GitHub sont en UTC : 8 h à 20 h à Montréal
+# correspond à 13 h à 1 h UTC en hiver (UTC-5) ; en été (UTC-4), la plage
+# glisse d'une heure (9 h à 21 h).
+#
+# Adresses modifiables sans toucher à ce fichier : variables de dépôt
 # DEMO_BACKEND_URL et DEMO_FRONTEND_URL (Settings > Secrets and variables >
 # Actions > Variables).
 
 on:
   schedule:
-    # Lundi à vendredi, 13 h à 23 h 50 UTC.
-    - cron: "*/10 13-23 * * 1-5"
-    # Mardi à samedi, 0 h à 0 h 50 UTC (soit 19 h à 19 h 50 la veille à Montréal).
-    - cron: "*/10 0 * * 2-6"
-  # Bouton « Run workflow » pour réveiller la démo à la main avant une
+    # Un déclenchement par heure, lundi à vendredi, 13 h à 23 h UTC.
+    - cron: "2 13-23 * * 1-5"
+  # Bouton « Run workflow » : garde la démo éveillée à la main avant une
   # entrevue, à n'importe quelle heure.
   workflow_dispatch:
+    inputs:
+      minutes:
+        description: "Combien de minutes garder la démo éveillée (345 au plus)"
+        required: false
+        default: "120"
 
-permissions: {}
-
-concurrency:
-  group: reveil-demo
-  cancel-in-progress: false
+permissions:
+  actions: read
 
 jobs:
   wake:
     runs-on: ubuntu-latest
-    timeout-minutes: 5
+    timeout-minutes: 355
     env:
-      BACKEND_URL: ${{ vars.DEMO_BACKEND_URL || 'https://ai-help-desk-backend.onrender.com' }}
+      BACKEND_URL: ${{ vars.DEMO_BACKEND_URL || 'https://ai-help-desk-backend-32r3.onrender.com' }}
       FRONTEND_URL: ${{ vars.DEMO_FRONTEND_URL || 'https://ai-help-desk-frontend.onrender.com' }}
+      GH_TOKEN: ${{ github.token }}
     steps:
-      - name: Réveiller le backend et le frontend
+      - name: Vérifier qu'aucun autre réveil ne tourne déjà
+        id: guard
         run: |
-          # Un service endormi met environ une minute à répondre : on attend
-          # jusqu'à 90 secondes, et on réessaie une fois.
+          # Un réveil plus ancien qui tourne depuis moins de 5 heures couvre
+          # encore au moins 45 minutes : celui-ci s'arrête. Au-delà, les deux
+          # se chevauchent un moment, pour ne laisser aucun trou de 15 minutes.
+          limit=$(( $(date +%s) - 300 * 60 ))
+          older=$(gh api "repos/${{ github.repository }}/actions/workflows/reveil-demo.yml/runs?status=in_progress&per_page=20" \
+            --jq "[.workflow_runs[] | select(.id < ${{ github.run_id }}) | select((.run_started_at | fromdateiso8601) > $limit)] | length")
+          if [ "${older:-0}" -gt 0 ]; then
+            echo "Un autre réveil tourne déjà : rien à faire."
+            echo "- Un autre réveil tourne déjà : arrêt." >> "$GITHUB_STEP_SUMMARY"
+            echo "skip=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "skip=false" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Garder le backend et le frontend éveillés
+        if: steps.guard.outputs.skip == 'false'
+        env:
+          MANUAL_MINUTES: ${{ github.event.inputs.minutes }}
+        run: |
+          start=$(date +%s)
+          max_end=$(( start + 345 * 60 ))
+          if [ "${{ github.event_name }}" = "workflow_dispatch" ]; then
+            m=${MANUAL_MINUTES:-120}
+            case "$m" in ''|*[!0-9]*) m=120 ;; esac
+            [ "$m" -gt 345 ] && m=345
+            end=$(( start + m * 60 ))
+          else
+            # Fin de la plage : 1 h UTC (20 h à Montréal en hiver), le lendemain
+            # si on est déjà après 13 h UTC.
+            end=$(date -u -d "tomorrow 01:00" +%s)
+            [ "$(date -u +%H)" -lt 13 ] && end=$(date -u -d "today 01:00" +%s)
+            [ "$end" -gt "$max_end" ] && end=$max_end
+            if [ "$end" -le "$start" ]; then
+              echo "Hors de la plage (GitHub a lancé ce réveil en retard) : rien à faire."
+              exit 0
+            fi
+          fi
+          echo "Éveil jusqu'à $(TZ=America/Toronto date -d "@$end" '+%H h %M') (heure de Montréal)."
+
           wake() {
-            local name="$1" url="$2"
+            local name="$1" url="$2" code
             for attempt in 1 2; do
               code=$(curl --silent --output /dev/null --write-out '%{http_code}' \
                 --max-time 90 --location "$url" || echo "000")
               if [ "$code" -ge 200 ] && [ "$code" -lt 400 ]; then
-                echo "$name : réponse $code (essai $attempt)"
-                echo "- $name : réponse $code" >> "$GITHUB_STEP_SUMMARY"
+                echo "$(TZ=America/Toronto date '+%H:%M') $name : réponse $code"
                 return 0
               fi
-              echo "$name : réponse $code (essai $attempt)"
               sleep 10
             done
-            # Avertissement plutôt qu'échec : un échec enverrait un courriel
-            # toutes les 10 minutes si Render est en panne ou suspendu.
+            # Avertissement plutôt qu'échec : le workflow « Vérification de la
+            # démo » se charge d'ouvrir une alerte s'il le faut.
             echo "::warning title=Démo injoignable::$name n'a pas répondu ($code) à $url"
-            echo "- $name : injoignable ($code)" >> "$GITHUB_STEP_SUMMARY"
           }
-          wake "Backend" "$BACKEND_URL/api/v1/health"
-          wake "Frontend" "$FRONTEND_URL/login"
+
+          rounds=0
+          while :; do
+            wake "Backend" "$BACKEND_URL/api/v1/health"
+            wake "Frontend" "$FRONTEND_URL/login"
+            rounds=$(( rounds + 1 ))
+            [ $(( $(date +%s) + 540 )) -ge "$end" ] && break
+            sleep 540
+          done
+          echo "- $rounds appels au backend et au frontend, jusqu'à $(TZ=America/Toronto date '+%H h %M') (heure de Montréal)." >> "$GITHUB_STEP_SUMMARY"

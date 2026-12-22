@@ -2,6 +2,18 @@
 
 Les changements notables d'AI Help Desk sont listés ici, du plus récent au plus ancien.
 
+## [Non publié] — Correctif : la démo ne s'endort plus en semaine (21 décembre 2026)
+
+### Corrigé
+- **Mauvaise adresse du backend** dans les workflows « Réveil de la démo » et « Vérification de la démo ». L'adresse par défaut (`ai-help-desk-backend.onrender.com`, sans suffixe) est le service de quelqu'un d'autre : elle répondait 404, si bien que le vrai backend (`ai-help-desk-backend-32r3.onrender.com`, l'adresse que Render donne à chaque déploiement) n'était jamais réveillé, et l'alerte « Démo injoignable » (issue #21) était ouverte depuis le 16 décembre pour cette raison. Elle se fermera toute seule à la prochaine vérification réussie.
+- **Réveils sautés par GitHub** : l'horaire « toutes les 10 minutes » n'a donné que 2 à 4 exécutions par jour du 15 au 21 décembre, au lieu d'environ 70. Le réveil reste maintenant ouvert et appelle la démo toutes les 9 minutes jusqu'à 20 h (heure de Montréal), 5 h 45 au plus par exécution. Un déclenchement par heure prend le relais si GitHub en saute un ; quand un réveil tourne déjà, les autres s'arrêtent tout de suite, sauf dans sa dernière heure, pour éviter tout trou.
+
+### Changé
+- Le bouton **Run workflow** garde maintenant la démo éveillée pendant une durée choisie (2 heures par défaut, 345 minutes au plus), au lieu d'un seul appel.
+
+### Coût
+- Aucun : le dépôt est public (minutes GitHub Actions gratuites) et la plage reste en semaine de 8 h à 20 h, soit environ 530 heures sur les 750 heures gratuites de Render par mois.
+
 ## [Non publié] — Étape 5 : alertes d'erreurs gratuites (16 décembre 2026)
 
 ### Ajouté
